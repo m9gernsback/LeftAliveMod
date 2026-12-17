@@ -50,7 +50,8 @@ struct ModConfig {
 };
 
 const WanzerPresetOption* GetWanzerPresets(size_t& count);
-const WeaponOption* GetArmWeapons(size_t& count);
+const WeaponOption* GetRightArmWeapons(size_t& count);
+const WeaponOption* GetLeftArmWeapons(size_t& count);
 const WeaponOption* GetRightShoulderWeapons(size_t& count);
 const WeaponOption* GetLeftShoulderWeapons(size_t& count);
 const MapOption* GetMapOptions(size_t& count);

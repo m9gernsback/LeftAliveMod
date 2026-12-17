@@ -25,13 +25,13 @@ static constexpr WanzerPresetOption kWanzerPresets[] = {
     {"playerWAP_Broken", "Zhelanie P3 (Battle-Damaged)",  "wap003_broken"},
 };
 
-static constexpr WeaponOption kArmWeapons[] = {
+// Verified against asset/csv/equipParam col[52] (Right Arm)
+static constexpr WeaponOption kRightArmWeapons[] = {
     {5010, "5010 - Machine Gun (600 ammo)",             false},
     {5020, "5020 - Shotgun (30 ammo)",                  false},
     {5030, "5030 - Rifle (180 ammo)",                   false},
     {5032, "5032 - Rifle Heavy-Ammo (800 ammo)",        false},
     {5300, "5300 - Arm Shield (10000 HP)",              false},
-    {5400, "5400 - Knuckle (Melee)",                    false},
     {5410, "5410 - Pile Bunker (12000 dmg)",            false},
     {5420, "5420 - Rod (8000 dmg)",                     false},
     {5500, "5500 - Heavy Rifle [2H] (20000 armor dmg)", true},
@@ -43,8 +43,25 @@ static constexpr WeaponOption kArmWeapons[] = {
     {255,  "255  - (Empty Slot)",                       false},
 };
 
+// Verified against asset/csv/equipParam col[53] (Left Arm; excludes 2H 5500/5510 & 5400)
+static constexpr WeaponOption kLeftArmWeapons[] = {
+    {5010, "5010 - Machine Gun (600 ammo)",             false},
+    {5020, "5020 - Shotgun (30 ammo)",                  false},
+    {5030, "5030 - Rifle (180 ammo)",                   false},
+    {5032, "5032 - Rifle Heavy-Ammo (800 ammo)",        false},
+    {5300, "5300 - Arm Shield (10000 HP)",              false},
+    {5410, "5410 - Pile Bunker (12000 dmg)",            false},
+    {5420, "5420 - Rod (8000 dmg)",                     false},
+    {5000, "5000 - [Arcade] MG (9999 ammo)",            false},
+    {5029, "5029 - [Arcade] Shotgun (999 ammo)",        false},
+    {5039, "5039 - [Arcade] Rifle (999 ammo)",          false},
+    {5419, "5419 - [Arcade] Pile Bunker (999 ammo)",    false},
+    {255,  "255  - (Empty Slot)",                       false},
+};
+
+// Verified against asset/csv/equipParam col[54] (Right Shoulder)
 static constexpr WeaponOption kRightShoulderWeapons[] = {
-    {5200, "5200 - Railgun (20000 dmg, 8 ammo)",        false},
+    {5200, "5200 - Railgun [R-Shd Only] (20000 dmg)",   false},
     {5101, "5101 - Missile Pod R (30 ammo)",            false},
     {5211, "5211 - Gatling Gun R (250 ammo)",           false},
     {5221, "5221 - Rocket Pod R (54 ammo)",             false},
@@ -54,9 +71,9 @@ static constexpr WeaponOption kRightShoulderWeapons[] = {
     {255,  "255  - (Empty Slot)",                       false},
 };
 
+// Verified against asset/csv/equipParam col[55] (Left Shoulder; 5200 Railgun is R-Shoulder only)
 static constexpr WeaponOption kLeftShoulderWeapons[] = {
     {5100, "5100 - Missile Pod L (30 ammo)",            false},
-    {5200, "5200 - Railgun (20000 dmg, 8 ammo)",        false},
     {5210, "5210 - Gatling Gun L (250 ammo)",           false},
     {5220, "5220 - Rocket Pod L (54 ammo)",             false},
     {5230, "5230 - Grenade Launcher L (24 ammo)",       false},
@@ -87,9 +104,14 @@ const WanzerPresetOption* GetWanzerPresets(size_t& count) {
     return kWanzerPresets;
 }
 
-const WeaponOption* GetArmWeapons(size_t& count) {
-    count = sizeof(kArmWeapons) / sizeof(kArmWeapons[0]);
-    return kArmWeapons;
+const WeaponOption* GetRightArmWeapons(size_t& count) {
+    count = sizeof(kRightArmWeapons) / sizeof(kRightArmWeapons[0]);
+    return kRightArmWeapons;
+}
+
+const WeaponOption* GetLeftArmWeapons(size_t& count) {
+    count = sizeof(kLeftArmWeapons) / sizeof(kLeftArmWeapons[0]);
+    return kLeftArmWeapons;
 }
 
 const WeaponOption* GetRightShoulderWeapons(size_t& count) {
@@ -164,6 +186,20 @@ bool ModConfig::LoadFromDisk() {
         }
     }
     std::fclose(f);
+
+    // Sanitize illegal slot assignments against equipParam col[52..55]
+    if (weapon_l_shd == 5200) {
+        LOG_WARN("[Config] Sanitized illegal Left Shoulder weapon 5200 (Railgun is R-Shoulder only) -> 5100 (Missile Pod L)");
+        weapon_l_shd = 5100;
+    }
+    if (weapon_l_arm == 5500 || weapon_l_arm == 5510 || weapon_l_arm == 5400) {
+        LOG_WARN("[Config] Sanitized illegal Left Arm weapon %d -> 5010 (Machine Gun)", weapon_l_arm);
+        weapon_l_arm = 5010;
+    }
+    if (weapon_r_arm == 5500 || weapon_r_arm == 5510) {
+        weapon_l_arm = 255;
+    }
+
     LOG_INFO("[Config] Loaded loadout.ini: preset=%s R_Arm=%d L_Arm=%d R_Shd=%d L_Shd=%d auto_board=%d no_save=%d",
              SelectedWanzer().preset_id, weapon_r_arm, weapon_l_arm, weapon_r_shd, weapon_l_shd,
              auto_board_on_start ? 1 : 0, disable_story_autosave ? 1 : 0);

@@ -199,6 +199,21 @@ def merge_preload_dt2(original_raw: bytes, extra_rows: List[List[Any]]) -> Tuple
     return encode_dt2_blob(dec), added
 
 
+def patch_equip_param_dt2(original_raw: bytes) -> bytes:
+    """
+    Unlock Railgun (5200) col[54] from 2 -> 1 in `asset/csv/equipParam` so all
+    Wanzer frames (Volk, Zenith HW2, Zhelanie P3) can equip Railgun on Right Shoulder.
+    Note: col[55] remains None because only single-sided model `railgun001` exists.
+    """
+    dec = decode_dt2_blob(original_raw, typed=True)
+    for idx in range(1, len(dec["rows"])):
+        row = dec["rows"][idx]
+        if row and row[0].get("v") == 5200 and len(row) > 54:
+            row[54] = {"t": 5, "v": 1}
+            break
+    return encode_dt2_blob(dec)
+
+
 def patch_mission_param_dt2(original_raw: bytes, target_chapters: List[int]) -> bytes:
     """
     Set col[21] (opening RTD loading-screen hold flag) to 0 for all target M2 chapters
@@ -445,6 +460,14 @@ def _load_preload_rows(
                 if any(k in lo for k in ("equip/wap", "railgun", "pilebunker", "aiscript/wap")):
                     unit_rows.append(r[:3])
 
+    # Ensure Left Shoulder Gatling (5210, gatling001_l) is always preloaded (absent from vanilla missionUnits)
+    unit_rows.extend(
+        [
+            ["asset/model/equip/wap/gatling001_l/gatling001_l_l0_header", -94256681, "mdl"],
+            ["asset/collision/equip/wap/gatling001_l", -2120655819, "coj"],
+        ]
+    )
+
     return unit_rows, sound_rows
 
 
@@ -479,6 +502,12 @@ def build_m2_patch(
     mp_raw = _read_indexed_blob(index, mp_path, DT2_H2)
     if mp_raw is not None:
         overrides[(gdat_hash(mp_path), DT2_H2)] = patch_mission_param_dt2(mp_raw, target_chapters)
+
+    # 0b. Patch global equipParam (unlock Railgun 5200 col[54] 2 -> 1 for all Wanzer frames on Right Shoulder)
+    ep_path = "asset/csv/equipParam"
+    ep_raw = _read_indexed_blob(index, ep_path, DT2_H2)
+    if ep_raw is not None:
+        overrides[(gdat_hash(ep_path), DT2_H2)] = patch_equip_param_dt2(ep_raw)
 
     for ch in target_chapters:
         if ch not in SUPPORTED_M2_CHAPTERS:

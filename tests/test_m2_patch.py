@@ -111,6 +111,25 @@ class TestM2PatchBuilder(unittest.TestCase):
             count, entries = iter_gdat_entries(str(out_dat))
             self.assertGreater(count, 1852)
             idx = {(h1, h2): (off, sz) for _, h1, h2, off, sz in entries}
+            # Verify equipParam unlocks Railgun (5200) col[54] -> 1 for all frames
+            ep_h1 = gdat_hash("asset/csv/equipParam")
+            self.assertIn((ep_h1, DT2_H2), idx)
+            off, sz = idx[(ep_h1, DT2_H2)]
+            with open(out_dat, "rb") as f:
+                f.seek(off)
+                ep_dec = decode_dt2_blob(f.read(sz))
+                rg_row = next(r for r in ep_dec["rows"][1:] if r and r[0] == 5200)
+                self.assertEqual(rg_row[54], 1)
+
+            # Verify missionUnit010 includes gatling001_l preload
+            u010_h1 = gdat_hash("asset/mission/pack/missionUnit010")
+            self.assertIn((u010_h1, DT2_H2), idx)
+            off, sz = idx[(u010_h1, DT2_H2)]
+            with open(out_dat, "rb") as f:
+                f.seek(off)
+                u010_paths = {r[0] for r in decode_dt2_blob(f.read(sz))["rows"] if r and isinstance(r[0], str)}
+                self.assertIn("asset/model/equip/wap/gatling001_l/gatling001_l_l0_header", u010_paths)
+
             # Verify missionParamData col[21] == 0 for all M2 chapters
             mp_h1 = gdat_hash("asset/mission/csv/missionParamData")
             self.assertIn((mp_h1, DT2_H2), idx)

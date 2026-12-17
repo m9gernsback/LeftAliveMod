@@ -148,21 +148,23 @@ static void RenderHangarTab() {
                         waps[cfg.selected_wanzer_idx].entity_id);
 
     ImGui::Spacing();
-    ImGui::Text("4-Slot Armament Loadout (Exact Game Slot Order):");
-    size_t arm_cnt = 0, rshd_cnt = 0, lshd_cnt = 0;
-    const auto* arms = core::GetArmWeapons(arm_cnt);
+    ImGui::Text("4-Slot Armament Loadout (Validated against equipParam):");
+    size_t rarm_cnt = 0, larm_cnt = 0, rshd_cnt = 0, lshd_cnt = 0;
+    const auto* rarms = core::GetRightArmWeapons(rarm_cnt);
+    const auto* larms = core::GetLeftArmWeapons(larm_cnt);
     const auto* rshds = core::GetRightShoulderWeapons(rshd_cnt);
     const auto* lshds = core::GetLeftShoulderWeapons(lshd_cnt);
 
     bool picked_2h = false;
-    if (RenderWeaponCombo("Slot 0 - Right Arm", cfg.weapon_r_arm, arms, arm_cnt, &picked_2h)) {
+    if (RenderWeaponCombo("Slot 0 - Right Arm", cfg.weapon_r_arm, rarms, rarm_cnt, &picked_2h)) {
         if (picked_2h) {
             cfg.weapon_l_arm = 255;  // Two-handed weapon clears Left Arm automatically
         }
     }
-    RenderWeaponCombo("Slot 1 - Left Arm", cfg.weapon_l_arm, arms, arm_cnt);
+    RenderWeaponCombo("Slot 1 - Left Arm", cfg.weapon_l_arm, larms, larm_cnt);
     RenderWeaponCombo("Slot 2 - Right Shoulder", cfg.weapon_r_shd, rshds, rshd_cnt);
     RenderWeaponCombo("Slot 3 - Left Shoulder", cfg.weapon_l_shd, lshds, lshd_cnt);
+    ImGui::TextDisabled("  Note: Railgun (5200) is Right-Shoulder only (unlocked for all frames).");
 
     ImGui::Spacing();
     ImGui::Separator();
