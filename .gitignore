@@ -1,0 +1,38 @@
+# Build outputs
+build/
+out/
+bin/
+dist/
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.exe
+
+# Extracted / copyrighted game files (NEVER commit game assets)
+extracted/
+dump/
+game_backup/
+*.dat
+*.sab
+*.mab
+*.tex
+*.mdl
+*.hlk
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+Thumbs.db
+.DS_Store

@@ -1,0 +1,136 @@
+# 《LEFT ALIVE》机甲自由战斗模式 Mod 架构与实施规划
+
+## 1. 产品设计目标（Wanzer Free Battle Mode）
+
+核心体验：**绕过原版冗长的潜行剧情限制，提供一个独立的“机甲自由战斗模式”入口**，让玩家能够：
+
+1. **机体与武装整备（Hangar / Loadout）**：
+   - 选择驾驶机体：
+     - **Volk**（`wap001` / `playerWAP`）— 高机动实验机
+     - **Zenith HW2**（`wap002` / `playerOldWAP`）— 均衡泛用机
+     - **Zhelanie P3**（`wap003` / `playerWAP_G`）— 重装火力机
+     - **Zhelanie P3 战损/变体**（`wap003_broken` / `playerWAP_B`）
+     - *（远期 Stretch Goal）* **Svarog**（`wap004`）Boss 机实验性驾驶
+   - 自定义 4 个武器槽位（左手、右手、左肩、右肩）及战斗选项（弹药补给/无限弹药开关、过热调节、装甲修复倍率等）。
+2. **多地图复用（Map Selector）**：
+   - 首批精选适合机甲机动的宽阔城区/工厂/广场关卡地图（原版含机甲地图 + 拥有完整 `mapXXX_wap.nav` 的步行关卡地图），逐步扩展至全部 16 张主线地图及可用测试地图（`map700/800/900~902`）。
+3. **可重玩的机甲战斗玩法（Combat Modes）**：
+   - **波次歼灭（Wave Skirmish）**：分波次投放敌方 Wanzer、坦克、武装直升机、无人机与步兵反装甲小队，支持自定义波次强度。
+   - **自由沙盒（Free Roam / Sandbox）**：自由刷怪、切换机体、随时重开或更换地图。
+   - **Boss 讨伐（Boss Rush）**：直接挑战敌方精英 Wanzer 编队与 `Svarog`（`wap004`）。
+4. **存档隔离**：
+   - 进入机甲自由模式时自动禁用主线自动存档（`l_setAutoSaveEnable(false)` / `l_skipEventEndAutoSaveRequest(true)`），绝不破坏玩家原有剧情存档。
+
+---
+
+## 2. 总体技术架构
+
+由于 `LEFTALIVE.exe` 受 Denuvo 保护而资源/脚本系统高度开放，采用 **三层解耦架构**：
+
+```mermaid
+flowchart TB
+    subgraph L1["Layer 1: 离线逆向与资产构建工具链 (tools/ - Python)"]
+        T1["gdat_tool.py<br/>GDAT 索引检查 / 解包 / 补丁打包"]
+        T2["dt2_tool.py<br/>dt2 ↔ JSON/CSV 无损编解码"]
+        T3["lua_tool.py<br/>LuaJIT 2.0.4 字节码编译 / 哈希字典"]
+    end
+
+    subgraph L2["Layer 2: 运行时 Mod 加载器与 UI (src/plugin/ - C++20 DLL Proxy)"]
+        P1["Proxy DLL (version.dll / dinput8.dll)<br/>进程启动注入 + 日志系统"]
+        P2["D3D11 + ImGui Overlay<br/>标题页/暂停页『机甲自由模式』选单<br/>(选机体 / 选武器 / 选地图 / 选波次)"]
+        P3["VFS 覆写层 & 文件重定向<br/>将 mods/ 散文件映射到游戏资源读取"]
+        P4["LuaJIT 2.0.4 桥接层<br/>Hook luaL_loadbuffer / 注册 mod_* C API<br/>向关卡脚本传递玩家选择配置"]
+        P5["Stage 启动器<br/>触发 StageMission 加载指定 Chapter/Map"]
+    end
+
+    subgraph L3["Layer 3: 机甲模式内容层 (mods/wanzer_mode/ - Lua + dt2)"]
+        C1["自定义 playerWapPlacementData<br/>按选定机体与 4 槽位武器生成玩家 Wanzer"]
+        C2["跨地图预加载补丁<br/>扩展 missionAsset / missionUnit 加载全机甲"]
+        C3["wanzer_battle.lua 战斗控制器<br/>自动登机 l_rideWap + 波次刷怪 + 计分结算"]
+    end
+
+    L1 --> L3
+    P2 --> P4
+    P2 --> P5
+    P3 --> L3
+    P4 <--> C3
+    P5 --> C1
+```
+
+### 架构核心优势
+- **不修改 `LEFTALIVE.exe`**：彻底规避 Denuvo 磁盘完整性校验。
+- **不修改 20 GB 原版大包**：开发期通过 VFS Hook 或仅替换 5.32 MB 的 `GxArchivedFile004.dat` 即可测试；最终发行版只需丢入 `version.dll` + `mods/` 文件夹，卸载即还原。
+- **UI 不受原版私有 UI 格式掣肘**：通过 D3D11 ImGui 提供清晰、响应迅速、支持键鼠与手柄的“机甲模式”独立界面（机库选机、武器装配、地图缩略/信息、实时波次 HUD），后期如有余力再考虑接入原生 `UnitHudTitleMenuMain` 入口按钮。
+
+---
+
+## 3. 分阶段实施路线图（Milestones）
+
+### M0：仓库初始化与离线分析工具链（当前阶段）
+- [x] 游戏目录、引擎、归档、脚本与机甲系统的深度调研（`docs/RESEARCH.md`）
+- [x] 初始化 `E:\GitHub\LeftAliveMod` 仓库、`.gitignore`、文档与架构规划
+- [x] 编写初版 `tools/gdat_tool.py`（检查/解包 `GDAT`）与 `tools/dt2_tool.py`（解析 `dt2`）
+- [ ] 完善 `tools/dt2_tool.py` 的**回写编码（JSON → `dt2`）**与单元测试（确保字节级/逻辑级无损往返）
+- [ ] 编写批量索引脚本：从 `000~004.dat` 梳理出全部 16 张地图对应的 `playerWapPlacementData`、`enemyPlacementData`、初始化脚本与 `equipParam`（完整 5000~6100 机甲武器表）
+
+**阶段验收标准**：能够离线列出全部可用 Wanzer 预设、全部机甲武器 ID 及其属性、以及所有章节对应的脚本与部署表哈希。
+
+---
+
+### M1：运行时插件骨架 & 底层机制实测（PoC）
+- [ ] 搭建 CMake + VS2022（x64）C++20 工程 `src/plugin/`，实现 `version.dll`（或 `dinput8.dll`）代理转发，验证能随 `LEFTALIVE.exe` 稳定启动且不触发 Denuvo 异常
+- [ ] 接入最小 D3D11 `Present` Hook + Dear ImGui 面板（按 `F8` 开关调试面板），确认渲染与输入不冲突
+- [ ] **关键实验 A（哈希与文件加载）**：在运行时捕获 `GxArchiveFile` 查找资源时传入的路径字符串与计算出的 `(h1, h2)`，建立完整路径字典并验证资源覆写方式（优先验证内存/VFS 覆写；备选验证 `GxArchivedFile005.dat` 或补丁 `004.dat`）
+- [ ] **关键实验 B（LuaJIT 钩子）**：通过特征码定位内存中的 LuaJIT 2.0.4 `luaL_loadbuffer` / `lua_pcall` / `lua_pushcclosure`，验证能否在任务启动时注入自定义 Lua 脚本并暴露 `mod.getConfig()` 等 C API
+- [ ] 确认原版加载 `.luac` 与 `.lua` 的优先级
+
+**阶段验收标准**：游戏内可正常呼出 ImGui 面板，日志成功捕获正在加载的 `asset/` 路径与哈希，并成功在任意关卡运行一段自定义 Lua 代码（例如在屏幕打印 `l_debugDrawString` 或自定义日志）。
+
+---
+
+### M2：最小可玩原型（MVP）— 任意机甲 × 原版机甲地图
+- [ ] 选取 1 张原版自带机甲的章节地图（如 Chapter 3 / Chapter 7 / Chapter 13）作为首个沙盒试验场
+- [ ] 实现 **自定义机甲配置注入**：
+  - 在 ImGui 面板选择机体（`playerWAP` / `playerOldWAP` / `playerWAP_G` / `playerWAP_B`）及 4 个武器槽位
+  - 进入关卡时，通过动态覆写 `playerWapPlacementData` + 自定义初始化脚本，直接跳过过场 RTD，调用 `l_addPlayerWapGroup` + `l_rideWap(0)` 实现**开局直接坐进所选 Wanzer**
+  - 自动关闭主线自动存档（`l_setAutoSaveEnable(false)`）
+- [ ] 验证切换 4 种玩家 Wanzer 型号与不同武器组合时，模型、动画、音效、开火与推进冲刺均正常
+
+**阶段验收标准**：玩家在界面选择任意一台 Wanzer 与武器组合并载入试验地图，进入游戏后直接处于所选机甲驾驶舱内且可正常移动、冲刺与射击，不崩溃且不覆盖主线存档。
+
+---
+
+### M3：跨地图复用 — 让步行关卡也能开 Wanzer！
+- [ ] 逐一分析原版纯步行章节（`chapter010`, `020`, `021`, `040`, `050`, `060`, `080`, `090`, `100`, `110`, `120`, `140` 等）在加载 Wanzer 时的资源依赖：
+  - 逆向 `missionAsset%03d` 与 `missionUnit%03d` 的资源清单格式
+  - 为目标地图补充预加载 `wap001`~`wap003` 模型、动作控制器、粒子与音效组
+  - 为目标地图构建安全空旷的机甲出生坐标（避开室内低矮天花板与狭窄门洞）
+- [ ] 验证 `mapXXX_wap.nav` 在这些地图上对玩家和敌方 AI 机甲的寻路效果，筛选出首批 **6~10 张最适合机甲作战的高质量地图**并建立地图元数据表（名称、出生点列表、敌人刷新点列表、推荐规模）
+- [ ] 调研并实现**从标题界面直接跳转目标章节/地图**（Hook `StageTitle` / `StageChapterRetry` → `StageMission` 状态切换），彻底免去手动读档的麻烦
+
+**阶段验收标准**：玩家可从游戏标题界面直接打开模式选单，任意组合“地图 × Wanzer 型号 × 武器配置”一键出击，并在原版纯步行地图中正常驾驶机甲作战。
+
+---
+
+### M4：完整战斗模式玩法循环与体验打磨
+- [ ] 编写 `mods/wanzer_mode/battle_controller.lua` 战斗模式控制器：
+  - **波次系统（Wave Mode）**：动态调用 `l_addEnemyGroup` / `l_requestHeliRapeling` 投放步兵、无人机、敌方 Wanzer、坦克、直升机与 Boss 机 `Svarog`（`wap004`）
+  - **战斗 HUD（ImGui + 原生 HUD 融合）**：显示当前波次、剩余敌人数、击杀数、计时器与快捷重开/换机按钮
+  - **补给与平衡调整**：解决原版机甲“弹药打空只能弃枪”导致长局不可持续的问题（提供波次间弹药补给/耐久修复或可选的“重装街机模式”参数）
+  - **自由沙盒模式（Sandbox）**：支持一键刷新指定类型敌军（敌方 Wanzer / 坦克 / 直升机 / Svarog）、随时传送回出生点、切换机体
+- [ ] 完善武器中文/英文名称映射表（从原版多语言 `dt2` 文本表自动提取）
+- [ ] 打包发布脚本与使用说明（一键部署到游戏目录 + 安全卸载脚本）
+
+**阶段验收标准**：形成一个完整可玩的“机甲自由战斗模式”闭环，支持多机体、多武装、多地图、多波次与 Boss 战，稳定可复玩。
+
+---
+
+## 4. 关键技术风险与兜底方案
+
+| 风险点 | 风险等级 | 现象与影响 | 缓解 / 兜底方案 |
+| :--- | :---: | :--- | :--- |
+| **Denuvo 触发反调试/完整性检查** | 高 | 注入 DLL 或 Hook 代码段导致闪退 | 1. 严禁修改磁盘 EXE；2. 仅使用成熟 DLL 代理（`version.dll`）并优先 Hook 导入表（IAT）与 D3D11 虚表；3. LuaJIT 位于未虚拟化的中间件段，Hook 前先用最小 PoC 在本地实机验证 |
+| **非机甲地图缺少 Wanzer 预加载资源** | 中高 | 在步行关卡生成 Wanzer 时模型隐形或崩溃 | 1. 解析并扩充 `missionAsset%03d` / `missionUnit%03d` 清单；2. 若特定地图存在硬编码内存预算限制，优先从已加载敌方 Wanzer 的地图入手（游戏大部分章节都有敌方巡逻 Wanzer，意味着基础机甲骨架/AI/音效已驻留！） |
+| **部分地图几何空间过于狭窄** | 中 | 机甲卡在巷道/室内或无法到达刷怪点 | 人工筛选并标注每张地图的室外主干道/广场作为有效作战区域，用坐标测试工具选定开阔出生点与刷怪点 |
+| **从标题页直接触发任意关卡加载较复杂** | 中 | 难以逆向 `StageMission` 全量初始化参数 | **双阶段方案**：M2 先复用“加载指定存档槽位 / Chapter Retry”进入目标地图并由 Mod 拦截替换配置；M3 再逆向 `StageChapterRetry` 入口实现无存档依赖的一键启动 |
+| **玩家驾驶 Boss 机 `Svarog` (`wap004`) 缺少输入/上机绑定** | 中（非阻塞） | `wap004` 没有 `RIDE_WAP_MOTION_OFFSET_POS` | 将 `wap004` 先作为**敌方 Boss**纳入波次/Boss 战，玩家端优先完善全部 4 个原生可驾驶 Wanzer（Volk / Zenith HW2 / Zhelanie P3 / 变体），待核心模式完成后再单独攻关 `wap004` 玩家化 |
