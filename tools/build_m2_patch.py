@@ -62,18 +62,19 @@ FIXED_PRESET_AND_PAD_BYTES = 48
 PAD_PREFIX = "LAMOD:"
 
 # All 11 story chapters that have a native playerWapPlacementData%03d entry.
+# mission_script_id is extracted from each chapter's official PROGRESS_%03d_0000.
 SUPPORTED_M2_CHAPTERS: Dict[int, Dict[str, Any]] = {
-    10:  {"wap_id": 0, "extra_enemy_groups": [10, 20, 70], "play_wap_bgm": True},
-    30:  {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    60:  {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    70:  {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    80:  {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    90:  {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    100: {"wap_id": 2, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    110: {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    120: {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    130: {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    140: {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    10:  {"wap_id": 0, "mission_script_id": 500,    "extra_enemy_groups": [10, 20, 70], "play_wap_bgm": True},
+    30:  {"wap_id": 0, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    60:  {"wap_id": 0, "mission_script_id": 500,    "extra_enemy_groups": [],           "play_wap_bgm": True},
+    70:  {"wap_id": 0, "mission_script_id": 500,    "extra_enemy_groups": [],           "play_wap_bgm": True},
+    80:  {"wap_id": 0, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    90:  {"wap_id": 0, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    100: {"wap_id": 2, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    110: {"wap_id": 0, "mission_script_id": 500,    "extra_enemy_groups": [],           "play_wap_bgm": True},
+    120: {"wap_id": 0, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    130: {"wap_id": 0, "mission_script_id": 500,    "extra_enemy_groups": [],           "play_wap_bgm": True},
+    140: {"wap_id": 0, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
 }
 
 
@@ -198,6 +199,107 @@ def merge_preload_dt2(original_raw: bytes, extra_rows: List[List[Any]]) -> Tuple
     return encode_dt2_blob(dec), added
 
 
+def generate_m2_progress_script(
+    chapter_id: int,
+    mission_script_id: int,
+    wap_id: int,
+    auto_board: bool,
+    disable_autosave: bool,
+) -> str:
+    """
+    Generate PROGRESS_%03d_0000 with a yield-free frame-counter state machine.
+    Works identically on BOTH New Game (progress == 0) AND Continue / mid-chapter
+    save loads (progress > 0), without relying on coroutine.yield or re-running
+    SCRIPT_MISSION after save restoration.
+    """
+    return f"""--[[============================================================================
+  LeftAliveMod M2 - Progress Bootstrap & Auto-Board State Machine (Ch{chapter_id:03d})
+============================================================================]]
+local m2Tick = 0
+local m2Done = false
+local m2MissionStarted = false
+local m2AutoBoard = {"true" if auto_board else "false"}
+local m2DisableSave = {"true" if disable_autosave else "false"}
+local m2WapId = {int(wap_id)}
+
+local function loadRuntimeCfg()
+    if io and io.open then
+        local ok, f = pcall(io.open, "mods/wanzer_runtime.cfg", "r")
+        if ok and f then
+            for line in f:lines() do
+                local k, v = line:match("^%s*([%w_]+)%s*=%s*(%S+)%s*$")
+                if k == "auto_board" then
+                    m2AutoBoard = (v == "1" or v == "true")
+                elseif k == "disable_autosave" then
+                    m2DisableSave = (v == "1" or v == "true")
+                end
+            end
+            f:close()
+        end
+    end
+end
+
+local function unlockWanzer()
+    if l_setDefectWapEquip then
+        l_setDefectWapEquip(m2WapId, 0, false)
+        l_setDefectWapEquip(m2WapId, 1, false)
+        l_setDefectWapEquip(m2WapId, 2, false)
+        l_setDefectWapEquip(m2WapId, 3, false)
+    end
+    if l_setEnableRideWap then l_setEnableRideWap(m2WapId, true) end
+    if l_setEnableLeavWap then l_setEnableLeavWap(m2WapId, true) end
+    if l_setEnableRideWapLookAll then l_setEnableRideWapLookAll(true) end
+end
+
+function main()
+    if m2Done then
+        return
+    end
+    m2Tick = m2Tick + 1
+
+    if m2Tick == 1 then
+        loadRuntimeCfg()
+        if m2DisableSave then
+            if l_setAutoSaveEnable then l_setAutoSaveEnable(false) end
+            if l_skipEventEndAutoSaveRequest then l_skipEventEndAutoSaveRequest(true) end
+            if l_setEventEndAutoSave then l_setEventEndAutoSave(false) end
+        end
+        if not m2MissionStarted then
+            m2MissionStarted = true
+            local progress = l_getProgress and l_getProgress() or 0
+            if progress == 0 then
+                l_scriptStart({int(mission_script_id)})
+            end
+        end
+    elseif m2Tick == 30 then
+        unlockWanzer()
+        if m2AutoBoard and l_rideWap then
+            if not (l_isRideWap and l_isRideWap()) then
+                l_rideWap(m2WapId)
+            end
+        end
+    elseif m2Tick == 65 then
+        if m2AutoBoard and not (l_isRideWap and l_isRideWap()) then
+            if l_addPlayerWapGroup then
+                l_addPlayerWapGroup(0)
+            end
+            unlockWanzer()
+        else
+            m2Done = true
+        end
+    elseif m2Tick == 100 then
+        if m2AutoBoard and not (l_isRideWap and l_isRideWap()) then
+            unlockWanzer()
+            if l_rideWap then
+                l_rideWap(m2WapId)
+            end
+        end
+        m2Done = true
+    end
+end
+"""
+
+
 def generate_m2_mission_script(
     chapter_id: int,
     wap_id: int,
@@ -239,6 +341,16 @@ local function readRuntimeOverrides(defaultAutoBoard, defaultDisableSave)
     return autoBoard, disableSave
 end
 
+local function unlockWanzer(wapId)
+    l_setDefectWapEquip(wapId, common.EQUIP_WAP_SLOT_RIGHT_ARM, false)
+    l_setDefectWapEquip(wapId, common.EQUIP_WAP_SLOT_LEFT_ARM, false)
+    l_setDefectWapEquip(wapId, common.EQUIP_WAP_SLOT_RIGHT_SHOULDER, false)
+    l_setDefectWapEquip(wapId, common.EQUIP_WAP_SLOT_LEFT_SHOULDER, false)
+    l_setEnableRideWap(wapId, true)
+    l_setEnableLeavWap(wapId, true)
+    l_setEnableRideWapLookAll(true)
+end
+
 function main()
     local autoBoard, disableSave = readRuntimeOverrides({"true" if auto_board else "false"}, {"true" if disable_autosave else "false"})
 
@@ -249,23 +361,30 @@ function main()
         if l_setEventEndAutoSave then l_setEventEndAutoSave(false) end
     end
 
-    -- 2. Wait briefly for map geometry & default Wanzer entity instantiation
-    l_sleep(0.4)
+    -- 2. Wait briefly for map geometry & save-state entity restoration
+    l_sleep(0.5)
     coroutine.yield "Sleep"
 
     -- 3. Unlock all 4 Wanzer weapon slots and enable boarding/exiting
     local wapId = {int(wap_id)}
-    l_setDefectWapEquip(wapId, common.EQUIP_WAP_SLOT_RIGHT_ARM, false)
-    l_setDefectWapEquip(wapId, common.EQUIP_WAP_SLOT_LEFT_ARM, false)
-    l_setDefectWapEquip(wapId, common.EQUIP_WAP_SLOT_RIGHT_SHOULDER, false)
-    l_setDefectWapEquip(wapId, common.EQUIP_WAP_SLOT_LEFT_SHOULDER, false)
-    l_setEnableRideWap(wapId, true)
-    l_setEnableLeavWap(wapId, true)
-    l_setEnableRideWapLookAll(true)
+    unlockWanzer(wapId)
 
-    -- 4. Directly board the configured Wanzer if auto-board is active
+    -- 4. Directly board the configured Wanzer (with Continue/mid-save retry & spawn fallback)
     if autoBoard then
         l_rideWap(wapId)
+        l_sleep(0.3)
+        coroutine.yield "Sleep"
+
+        if l_isRideWap and not l_isRideWap() then
+            -- If a mid-chapter save did not have group 0 active, force-spawn group 0 and retry
+            if l_addPlayerWapGroup then
+                l_addPlayerWapGroup(0)
+            end
+            l_sleep(0.6)
+            coroutine.yield "Sleep"
+            unlockWanzer(wapId)
+            l_rideWap(wapId)
+        end
     end
 
     -- 5. Spawn combat opposition and start battle BGM
@@ -402,7 +521,21 @@ def build_m2_patch(
             patched_sound, sound_added = merge_preload_dt2(sound_raw, sound_extra_rows)
             overrides[(gdat_hash(sound_path), DT2_H2)] = patched_sound
 
-        # 4. Compile and inject MISSION_%03d_0000 (both .luac bytecode and .lua source)
+        # 4. Compile and inject PROGRESS_%03d_0000 (triggers on both New Game & Continue saves)
+        prog_path = f"asset/mission/event/chapter{ch_str}/PROGRESS_{ch_str}_0000"
+        prog_src = generate_m2_progress_script(
+            chapter_id=ch,
+            mission_script_id=meta["mission_script_id"],
+            wap_id=meta["wap_id"],
+            auto_board=auto_board,
+            disable_autosave=disable_autosave,
+        )
+        prog_luac = compile_lua_source(prog_src, luajit_exe=luajit_exe, strip=True)
+        prog_h1 = gdat_hash(prog_path)
+        overrides[(prog_h1, LUAC_H2)] = prog_luac
+        overrides[(prog_h1, LUA_H2)] = prog_src.encode("utf-8")
+
+        # 5. Compile and inject MISSION_%03d_0000 (both .luac bytecode and .lua source)
         script_path = f"asset/mission/event/chapter{ch_str}/MISSION_{ch_str}_0000"
         lua_src = generate_m2_mission_script(
             chapter_id=ch,
@@ -421,10 +554,12 @@ def build_m2_patch(
             {
                 "chapter": ch,
                 "wap_id": meta["wap_id"],
+                "mission_script_id": meta["mission_script_id"],
                 "wap_dt2_h1": f"0x{gdat_hash(wap_path):08x}",
                 "wap_dt2_size": len(patched_wap),
                 "unit_rows_added": unit_added,
                 "sound_rows_added": sound_added,
+                "progress_script_h1": f"0x{prog_h1:08x}",
                 "mission_script_h1": f"0x{script_h1:08x}",
                 "mission_luac_size": len(luac_bytes),
             }

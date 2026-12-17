@@ -123,6 +123,12 @@ class TestM2PatchBuilder(unittest.TestCase):
                     self.assertEqual(row[2], "playerOldWAP")
                     self.assertEqual(row[8:12], [5030, 5410, 5200, 5100])
 
+                    pr_h1 = gdat_hash(f"asset/mission/event/chapter{ch:03d}/PROGRESS_{ch:03d}_0000")
+                    self.assertIn((pr_h1, LUAC_H2), idx)
+                    off, sz = idx[(pr_h1, LUAC_H2)]
+                    f.seek(off)
+                    self.assertTrue(f.read(4) == b"\x1bLJ\x01")
+
                     ms_h1 = gdat_hash(f"asset/mission/event/chapter{ch:03d}/MISSION_{ch:03d}_0000")
                     self.assertIn((ms_h1, LUAC_H2), idx)
                     off, sz = idx[(ms_h1, LUAC_H2)]
