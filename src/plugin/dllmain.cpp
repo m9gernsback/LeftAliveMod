@@ -7,6 +7,7 @@
 #include <string>
 
 #include "core/config.h"
+#include "core/gdat_patcher.h"
 #include "core/logger.h"
 #include "hooks/dx11_overlay.h"
 #include "hooks/file_hook.h"
@@ -48,8 +49,14 @@ DWORD WINAPI ModInitThread(LPVOID) {
 
     core::Logger::Instance().Init(cfg.game_bin_dir + L"\\LeftAliveMod.log");
     LOG_INFO("========================================================");
-    LOG_INFO("LeftAliveMod v0.1 (M1) loaded into PID=%lu", GetCurrentProcessId());
+    LOG_INFO("LeftAliveMod v0.2 (M2) loaded into PID=%lu", GetCurrentProcessId());
     LOG_INFO("========================================================");
+
+    // Load persisted Wanzer loadout & pre-index mods/GxArchivedFile004.mod.dat if present
+    cfg.LoadFromDisk();
+    if (core::ModArchiveManager::Instance().Initialize(cfg.mods_dir + L"\\GxArchivedFile004.mod.dat")) {
+        core::ModArchiveManager::Instance().ApplyCurrentLoadout(true);
+    }
 
     if (MH_Initialize() != MH_OK) {
         LOG_ERROR("[Init] MH_Initialize failed");

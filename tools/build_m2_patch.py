@@ -1,0 +1,509 @@
+#!/usr/bin/env python3
+"""
+M2 Wanzer Free Battle Mode GDAT patch builder for LEFT ALIVE.
+
+Builds a non-invasive override archive (`mods/GxArchivedFile004.mod.dat`) from
+the official `GxArchivedFile004.dat` + `GxArchivedFile003.dat` archives:
+  1. Overrides `playerWapPlacementData%03d` for all supported Wanzer chapters
+     using a deterministic fixed-size BILZ flag=0 (uncompressed) dt2 encoding
+     so the C++ runtime plugin can hot-swap Wanzer chassis & 4 weapon slots
+     in-place without rebuilding the GDAT index or restarting the game.
+  2. Merges full Wanzer weapon/AI preload rows into `missionUnit%03d` and
+     `wap001`/`wap002`/`wap003` audio rows into `missionSound%03d` so any
+     chassis + weapon combo renders and sounds properly on every chapter.
+  3. Compiles and injects M2 initialization Lua scripts (`MISSION_%03d_0000`)
+     as byte-exact LuaJIT 2.0 bytecode (.luac) + source (.lua) that:
+       - Disable story auto-save (`l_setAutoSaveEnable(false)`)
+       - Unlock all 4 weapon slots & boarding/leaving
+       - Optionally auto-board the selected Wanzer (`l_rideWap`)
+       - Spawn immediate combat squads (e.g. Ch010 plaza infantry + tanks + enemy WAP)
+
+Usage:
+    python tools/build_m2_patch.py \
+        --wanzer playerWAP \
+        --r-arm 5010 --l-arm 5300 --r-shd 5200 --l-shd 5100 \
+        --output "E:/SteamLibrary/steamapps/common/LEFT ALIVE/game/bin/win/mods/GxArchivedFile004.mod.dat"
+"""
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.dt2_tool import DT2_H2, decode_dt2_blob, encode_dt2_blob
+from tools.gdat_tool import gdat_hash, iter_gdat_entries, patch_gdat_archive
+from tools.luajit_tool import LUA_H2, LUAC_H2, compile_lua_source
+
+DEFAULT_GAME_RES = Path(r"E:\SteamLibrary\steamapps\common\LEFT ALIVE\game\resource\masterWin64")
+DEFAULT_MOD_OUT = Path(
+    r"E:\SteamLibrary\steamapps\common\LEFT ALIVE\game\bin\win\mods\GxArchivedFile004.mod.dat"
+)
+DEFAULT_CATALOG_PATH = REPO_ROOT / "data" / "game_catalog.json"
+
+VALID_WANZER_PRESETS = (
+    "playerWAP",         # Volk (wap001)
+    "playerOldWAP",      # Zenith HW2 (wap002)
+    "playerWAP_G",       # Zhelanie P3 Garmoniya Green (wap003)
+    "playerWAP_B",       # Zhelanie P3 Variant B (wap003)
+    "playerWAP_W",       # Zhelanie P3 White (wap003)
+    "playerWAP_Broken",  # Zhelanie P3 Battle-Damaged (wap003_broken)
+)
+
+# Combined 4-byte-aligned byte budget for col[1] (pad tag) + col[2] (preset_id)
+# in row[1] of playerWapPlacementData%03d. Keeping this constant guarantees
+# identical dt2 byte length across all chassis and weapon swaps!
+FIXED_PRESET_AND_PAD_BYTES = 48
+PAD_PREFIX = "LAMOD:"
+
+# All 11 story chapters that have a native playerWapPlacementData%03d entry.
+SUPPORTED_M2_CHAPTERS: Dict[int, Dict[str, Any]] = {
+    10:  {"wap_id": 0, "extra_enemy_groups": [10, 20, 70], "play_wap_bgm": True},
+    30:  {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    60:  {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    70:  {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    80:  {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    90:  {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    100: {"wap_id": 2, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    110: {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    120: {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    130: {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    140: {"wap_id": 0, "extra_enemy_groups": [],           "play_wap_bgm": True},
+}
+
+
+def aligned_utf8_len(text: str) -> int:
+    raw_len = len(text.encode("utf-8")) + 1
+    return (raw_len + 3) & ~3
+
+
+def make_fixed_pad_string(preset_id: str) -> str:
+    """
+    Create a col[1] comment string such that:
+        aligned_utf8_len(col[1]) + aligned_utf8_len(preset_id) == FIXED_PRESET_AND_PAD_BYTES
+    """
+    preset_bytes = aligned_utf8_len(preset_id)
+    target_pad_bytes = FIXED_PRESET_AND_PAD_BYTES - preset_bytes
+    if target_pad_bytes < aligned_utf8_len(PAD_PREFIX):
+        raise ValueError(
+            f"Preset '{preset_id}' ({preset_bytes}B aligned) exceeds fixed slot budget "
+            f"({FIXED_PRESET_AND_PAD_BYTES}B)"
+        )
+    # Exact string length whose null-terminated 4-byte aligned size equals target_pad_bytes:
+    # len(s) + 1 == target_pad_bytes  ->  len(s) == target_pad_bytes - 1
+    spaces_needed = (target_pad_bytes - 1) - len(PAD_PREFIX)
+    pad_str = PAD_PREFIX + (" " * spaces_needed)
+    assert aligned_utf8_len(pad_str) + preset_bytes == FIXED_PRESET_AND_PAD_BYTES
+    return pad_str
+
+
+def patch_player_wap_dt2(
+    original_raw: bytes,
+    preset_id: str,
+    weapon_r_arm: int,
+    weapon_l_arm: int,
+    weapon_r_shd: int,
+    weapon_l_shd: int,
+    target_wap_id: int = 0,
+) -> bytes:
+    """
+    Patch the primary player Wanzer row in a playerWapPlacementData%03d dt2 blob.
+    Uses BILZ flag=0 (uncompressed) and fixed-size row[1] encoding so the output
+    blob size is 100% invariant across all valid preset_id and weapon ID changes.
+    """
+    if preset_id not in VALID_WANZER_PRESETS:
+        raise ValueError(f"Unknown Wanzer preset '{preset_id}'. Valid: {VALID_WANZER_PRESETS}")
+    for slot_name, wid in [
+        ("r_arm", weapon_r_arm),
+        ("l_arm", weapon_l_arm),
+        ("r_shd", weapon_r_shd),
+        ("l_shd", weapon_l_shd),
+    ]:
+        if not (0 <= wid <= 32767):
+            raise ValueError(f"Weapon ID for {slot_name} out of int16 range: {wid}")
+
+    dec = decode_dt2_blob(original_raw, typed=True)
+    rows = dec["rows"]
+    if len(rows) < 2:
+        raise ValueError("playerWapPlacementData table has no data rows")
+
+    # Find the primary player Wanzer row (matching target_wap_id, fallback to row[1])
+    target_idx = 1
+    for idx in range(1, len(rows)):
+        row = rows[idx]
+        if row and row[0]["v"] == target_wap_id:
+            target_idx = idx
+            break
+
+    row = list(rows[target_idx])
+    while len(row) < 12:
+        row.append({"t": 8, "v": None})
+
+    # col[1] = fixed-budget padding comment (dtype 0), col[2] = preset_id (dtype 0)
+    row[1] = {"t": 0, "v": make_fixed_pad_string(preset_id)}
+    row[2] = {"t": 0, "v": preset_id}
+    # col[3] = groupID -> 0 so the Wanzer spawns immediately on mission start
+    row[3] = {"t": 5, "v": 0}
+    # col[6] = initial rideable flag -> 1 (immediately boardable)
+    row[6] = {"t": 5, "v": 1}
+    # col[8..11] = Right Arm, Left Arm, Right Shoulder, Left Shoulder (all fixed dtype=6 int16)
+    row[8] = {"t": 6, "v": int(weapon_r_arm)}
+    row[9] = {"t": 6, "v": int(weapon_l_arm)}
+    row[10] = {"t": 6, "v": int(weapon_r_shd)}
+    row[11] = {"t": 6, "v": int(weapon_l_shd)}
+
+    rows[target_idx] = row
+    dec["rows"] = rows
+    # Always serialize uncompressed (BILZ flag=0) for deterministic byte length & fast C++ hot-swap
+    return encode_dt2_blob(dec, force_flag=0)
+
+
+def merge_preload_dt2(original_raw: bytes, extra_rows: List[List[Any]]) -> Tuple[bytes, int]:
+    """
+    Append missing [asset_path, type_hash_i32, ext_str] rows to a missionUnit%03d
+    or missionSound%03d dt2 table. Returns (new_dt2_bytes, added_count).
+    """
+    dec = decode_dt2_blob(original_raw, typed=True)
+    rows = dec["rows"]
+    existing_paths = set()
+    for r in rows:
+        if r and isinstance(r[0].get("v"), str):
+            existing_paths.add(r[0]["v"])
+
+    added = 0
+    for item in extra_rows:
+        if len(item) < 3 or not isinstance(item[0], str):
+            continue
+        if item[0] in existing_paths:
+            continue
+        existing_paths.add(item[0])
+        rows.append(
+            [
+                {"t": 0, "v": str(item[0])},
+                {"t": 2, "v": int(item[1])},
+                {"t": 0, "v": str(item[2])},
+            ]
+        )
+        added += 1
+
+    dec["rows"] = rows
+    dec["num_rows"] = len(rows)
+    if dec.get("max_cols", 0) < 3:
+        dec["max_cols"] = 3
+    return encode_dt2_blob(dec), added
+
+
+def generate_m2_mission_script(
+    chapter_id: int,
+    wap_id: int,
+    auto_board: bool,
+    disable_autosave: bool,
+    extra_enemy_groups: List[int],
+    play_wap_bgm: bool,
+) -> str:
+    """Generate the M2 Wanzer Free Battle initialization Lua script for MISSION_%03d_0000."""
+    spawn_lines = []
+    for gid in extra_enemy_groups:
+        spawn_lines.append(f"    l_addEnemyGroup({int(gid)})")
+    spawn_block = "\n".join(spawn_lines) if spawn_lines else "    -- Use native map enemy placement"
+
+    bgm_line = '    l_requestEventBgm("music_wap_battle")' if play_wap_bgm else "    -- Keep map default BGM"
+
+    return f"""--[[============================================================================
+  LeftAliveMod M2 - Wanzer Free Battle Mission Init (Chapter {chapter_id:03d})
+============================================================================]]
+require "common"
+
+local function readRuntimeOverrides(defaultAutoBoard, defaultDisableSave)
+    local autoBoard = defaultAutoBoard
+    local disableSave = defaultDisableSave
+    if io and io.open then
+        local ok, f = pcall(io.open, "mods/wanzer_runtime.cfg", "r")
+        if ok and f then
+            for line in f:lines() do
+                local k, v = line:match("^%s*([%w_]+)%s*=%s*(%S+)%s*$")
+                if k == "auto_board" then
+                    autoBoard = (v == "1" or v == "true")
+                elseif k == "disable_autosave" then
+                    disableSave = (v == "1" or v == "true")
+                end
+            end
+            f:close()
+        end
+    end
+    return autoBoard, disableSave
+end
+
+function main()
+    local autoBoard, disableSave = readRuntimeOverrides({"true" if auto_board else "false"}, {"true" if disable_autosave else "false"})
+
+    -- 1. Protect story saves: disable all automatic save triggers in Wanzer Mode
+    if disableSave then
+        if l_setAutoSaveEnable then l_setAutoSaveEnable(false) end
+        if l_skipEventEndAutoSaveRequest then l_skipEventEndAutoSaveRequest(true) end
+        if l_setEventEndAutoSave then l_setEventEndAutoSave(false) end
+    end
+
+    -- 2. Wait briefly for map geometry & default Wanzer entity instantiation
+    l_sleep(0.4)
+    coroutine.yield "Sleep"
+
+    -- 3. Unlock all 4 Wanzer weapon slots and enable boarding/exiting
+    local wapId = {int(wap_id)}
+    l_setDefectWapEquip(wapId, common.EQUIP_WAP_SLOT_RIGHT_ARM, false)
+    l_setDefectWapEquip(wapId, common.EQUIP_WAP_SLOT_LEFT_ARM, false)
+    l_setDefectWapEquip(wapId, common.EQUIP_WAP_SLOT_RIGHT_SHOULDER, false)
+    l_setDefectWapEquip(wapId, common.EQUIP_WAP_SLOT_LEFT_SHOULDER, false)
+    l_setEnableRideWap(wapId, true)
+    l_setEnableLeavWap(wapId, true)
+    l_setEnableRideWapLookAll(true)
+
+    -- 4. Directly board the configured Wanzer if auto-board is active
+    if autoBoard then
+        l_rideWap(wapId)
+    end
+
+    -- 5. Spawn combat opposition and start battle BGM
+{spawn_block}
+{bgm_line}
+
+    -- 6. Guarantee clean fade-in and hand full control to player
+    l_fadeIn(0.5)
+    l_eventEnd()
+end
+"""
+
+
+def _build_archive_index(game_res_dir: Path) -> Dict[Tuple[int, int], Tuple[Path, int, int]]:
+    """Index GxArchivedFile000..004.dat (higher archive number takes priority)."""
+    index: Dict[Tuple[int, int], Tuple[Path, int, int]] = {}
+    for i in range(5):
+        arc = game_res_dir / f"GxArchivedFile00{i}.dat"
+        if not arc.is_file():
+            continue
+        _cnt, entries = iter_gdat_entries(str(arc))
+        for _idx, h1, h2, off, sz in entries:
+            index[(h1, h2)] = (arc, off, sz)
+    return index
+
+
+def _read_indexed_blob(
+    index: Dict[Tuple[int, int], Tuple[Path, int, int]],
+    path_no_ext: str,
+    h2: int,
+) -> Optional[bytes]:
+    key = (gdat_hash(path_no_ext), h2)
+    if key not in index:
+        return None
+    arc, off, sz = index[key]
+    with open(arc, "rb") as f:
+        f.seek(off)
+        return f.read(sz)
+
+
+def _load_preload_rows(
+    catalog_path: Path,
+    index: Dict[Tuple[int, int], Tuple[Path, int, int]],
+) -> Tuple[List[List[Any]], List[List[Any]]]:
+    """Collect unified Wanzer weapon/AI missionUnit rows and wap001..003 missionSound rows."""
+    unit_rows: List[List[Any]] = []
+    sound_rows: List[List[Any]] = []
+
+    if catalog_path.is_file():
+        with open(catalog_path, "r", encoding="utf-8") as f:
+            cat = json.load(f)
+        tpl = cat.get("preload_templates", {})
+        unit_rows.extend(tpl.get("missionUnit_wap_weapons_and_ai", []))
+        for key in ("missionSound_wap001", "missionSound_wap002", "missionSound_wap003"):
+            sound_rows.extend(tpl.get(key, []))
+
+    # Also harvest extra weapon actionSequence rows from missionUnit130 (e.g. railgun001, pilebunker001)
+    u130_raw = _read_indexed_blob(index, "asset/mission/pack/missionUnit130", DT2_H2)
+    if u130_raw:
+        dec = decode_dt2_blob(u130_raw)
+        for r in dec["rows"]:
+            if len(r) >= 3 and isinstance(r[0], str):
+                lo = r[0].lower()
+                if any(k in lo for k in ("equip/wap", "railgun", "pilebunker", "aiscript/wap")):
+                    unit_rows.append(r[:3])
+
+    return unit_rows, sound_rows
+
+
+def build_m2_patch(
+    game_res_dir: Path,
+    out_path: Path,
+    preset_id: str = "playerWAP",
+    weapon_r_arm: int = 5010,
+    weapon_l_arm: int = 5300,
+    weapon_r_shd: int = 5200,
+    weapon_l_shd: int = 5100,
+    auto_board: bool = True,
+    disable_autosave: bool = True,
+    chapters: Optional[List[int]] = None,
+    catalog_path: Path = DEFAULT_CATALOG_PATH,
+    luajit_exe: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Build `GxArchivedFile004.mod.dat` with M2 Wanzer Free Battle overrides."""
+    base_004 = game_res_dir / "GxArchivedFile004.dat"
+    if not base_004.is_file():
+        raise FileNotFoundError(f"Base archive not found: {base_004}")
+
+    index = _build_archive_index(game_res_dir)
+    unit_extra_rows, sound_extra_rows = _load_preload_rows(catalog_path, index)
+
+    target_chapters = chapters if chapters else sorted(SUPPORTED_M2_CHAPTERS.keys())
+    overrides: Dict[Tuple[int, int], bytes] = {}
+    chapter_summary: List[Dict[str, Any]] = []
+
+    for ch in target_chapters:
+        if ch not in SUPPORTED_M2_CHAPTERS:
+            raise ValueError(
+                f"Chapter {ch:03d} is not in SUPPORTED_M2_CHAPTERS "
+                f"({sorted(SUPPORTED_M2_CHAPTERS.keys())})"
+            )
+        meta = SUPPORTED_M2_CHAPTERS[ch]
+        ch_str = f"{ch:03d}"
+
+        # 1. Patch playerWapPlacementData%03d (fixed-size uncompressed BILZ flag=0)
+        wap_path = f"asset/mission/csv/missionData{ch_str}/playerWapPlacementData{ch_str}"
+        wap_raw = _read_indexed_blob(index, wap_path, DT2_H2)
+        if wap_raw is None:
+            raise FileNotFoundError(f"Missing {wap_path} in game archives")
+        patched_wap = patch_player_wap_dt2(
+            wap_raw,
+            preset_id=preset_id,
+            weapon_r_arm=weapon_r_arm,
+            weapon_l_arm=weapon_l_arm,
+            weapon_r_shd=weapon_r_shd,
+            weapon_l_shd=weapon_l_shd,
+            target_wap_id=meta["wap_id"],
+        )
+        overrides[(gdat_hash(wap_path), DT2_H2)] = patched_wap
+
+        # 2. Merge missionUnit%03d with full Wanzer weapon/AI preload rows
+        unit_added = 0
+        unit_path = f"asset/mission/pack/missionUnit{ch_str}"
+        unit_raw = _read_indexed_blob(index, unit_path, DT2_H2)
+        if unit_raw is not None:
+            patched_unit, unit_added = merge_preload_dt2(unit_raw, unit_extra_rows)
+            overrides[(gdat_hash(unit_path), DT2_H2)] = patched_unit
+
+        # 3. Merge missionSound%03d with wap001..003 sound preload rows
+        sound_added = 0
+        sound_path = f"asset/mission/pack/missionSound{ch_str}"
+        sound_raw = _read_indexed_blob(index, sound_path, DT2_H2)
+        if sound_raw is not None:
+            patched_sound, sound_added = merge_preload_dt2(sound_raw, sound_extra_rows)
+            overrides[(gdat_hash(sound_path), DT2_H2)] = patched_sound
+
+        # 4. Compile and inject MISSION_%03d_0000 (both .luac bytecode and .lua source)
+        script_path = f"asset/mission/event/chapter{ch_str}/MISSION_{ch_str}_0000"
+        lua_src = generate_m2_mission_script(
+            chapter_id=ch,
+            wap_id=meta["wap_id"],
+            auto_board=auto_board,
+            disable_autosave=disable_autosave,
+            extra_enemy_groups=meta["extra_enemy_groups"],
+            play_wap_bgm=meta["play_wap_bgm"],
+        )
+        luac_bytes = compile_lua_source(lua_src, luajit_exe=luajit_exe, strip=True)
+        script_h1 = gdat_hash(script_path)
+        overrides[(script_h1, LUAC_H2)] = luac_bytes
+        overrides[(script_h1, LUA_H2)] = lua_src.encode("utf-8")
+
+        chapter_summary.append(
+            {
+                "chapter": ch,
+                "wap_id": meta["wap_id"],
+                "wap_dt2_h1": f"0x{gdat_hash(wap_path):08x}",
+                "wap_dt2_size": len(patched_wap),
+                "unit_rows_added": unit_added,
+                "sound_rows_added": sound_added,
+                "mission_script_h1": f"0x{script_h1:08x}",
+                "mission_luac_size": len(luac_bytes),
+            }
+        )
+
+    replaced, added = patch_gdat_archive(str(base_004), overrides, str(out_path))
+
+    # Write companion runtime config & manifest alongside the mod archive
+    mods_dir = out_path.parent
+    runtime_cfg = mods_dir / "wanzer_runtime.cfg"
+    runtime_cfg.write_text(
+        f"auto_board={1 if auto_board else 0}\n"
+        f"disable_autosave={1 if disable_autosave else 0}\n",
+        encoding="utf-8",
+    )
+
+    manifest = {
+        "version": "M2-0.2",
+        "loadout": {
+            "preset_id": preset_id,
+            "weapon_r_arm": weapon_r_arm,
+            "weapon_l_arm": weapon_l_arm,
+            "weapon_r_shd": weapon_r_shd,
+            "weapon_l_shd": weapon_l_shd,
+            "auto_board": auto_board,
+            "disable_autosave": disable_autosave,
+        },
+        "gdat_stats": {"replaced": replaced, "added": added, "total_overrides": len(overrides)},
+        "chapters": chapter_summary,
+    }
+    manifest_path = mods_dir / "m2_manifest.json"
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    return manifest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Build LeftAliveMod M2 GDAT override archive")
+    parser.add_argument("--game-res", type=Path, default=DEFAULT_GAME_RES, help="masterWin64 directory")
+    parser.add_argument("--output", type=Path, default=DEFAULT_MOD_OUT, help="Output GxArchivedFile004.mod.dat")
+    parser.add_argument("--wanzer", default="playerWAP", choices=VALID_WANZER_PRESETS, help="Player Wanzer preset")
+    parser.add_argument("--r-arm", type=int, default=5010, help="Right Arm weapon ID (default: 5010 MG)")
+    parser.add_argument("--l-arm", type=int, default=5300, help="Left Arm weapon ID (default: 5300 Shield)")
+    parser.add_argument("--r-shd", type=int, default=5200, help="Right Shoulder weapon ID (default: 5200 Railgun)")
+    parser.add_argument("--l-shd", type=int, default=5100, help="Left Shoulder weapon ID (default: 5100 Missile L)")
+    parser.add_argument("--no-auto-board", action="store_true", help="Do not auto-board Wanzer on start")
+    parser.add_argument("--allow-autosave", action="store_true", help="Do not disable story auto-save")
+    parser.add_argument(
+        "--chapters",
+        type=int,
+        nargs="+",
+        help="Optional subset of chapter IDs (e.g. 10 30 130). Default: all 11 Wanzer chapters",
+    )
+    parser.add_argument("--luajit", help="Explicit path to luajit.exe")
+    args = parser.parse_args()
+
+    manifest = build_m2_patch(
+        game_res_dir=args.game_res,
+        out_path=args.output,
+        preset_id=args.wanzer,
+        weapon_r_arm=args.r_arm,
+        weapon_l_arm=args.l_arm,
+        weapon_r_shd=args.r_shd,
+        weapon_l_shd=args.l_shd,
+        auto_board=not args.no_auto_board,
+        disable_autosave=not args.allow_autosave,
+        chapters=args.chapters,
+        luajit_exe=args.luajit,
+    )
+    stats = manifest["gdat_stats"]
+    print(
+        f"[OK] Built M2 patch: {args.output} "
+        f"(chapters={len(manifest['chapters'])}, replaced={stats['replaced']}, added={stats['added']})"
+    )
+    print(
+        f"     Loadout: {args.wanzer} | R-Arm={args.r_arm}, L-Arm={args.l_arm}, "
+        f"R-Shd={args.r_shd}, L-Shd={args.l_shd}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

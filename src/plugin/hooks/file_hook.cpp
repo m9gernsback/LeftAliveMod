@@ -4,11 +4,13 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <deque>
 #include <mutex>
 
 #include "core/config.h"
+#include "core/gdat_patcher.h"
 #include "core/logger.h"
 
 namespace hooks {
@@ -17,17 +19,55 @@ using CreateFileW_t = HANDLE(WINAPI*)(
     LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 using CreateFileA_t = HANDLE(WINAPI*)(
     LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+using ReadFile_t = BOOL(WINAPI*)(
+    HANDLE, LPVOID, DWORD, LPDWORD, LPOVERLAPPED);
 
 static CreateFileW_t g_orig_CreateFileW = nullptr;
 static CreateFileA_t g_orig_CreateFileA = nullptr;
+static ReadFile_t g_orig_ReadFile = nullptr;
 
 static std::mutex g_trace_mutex;
 static std::deque<FileTraceEntry> g_traces;
 static constexpr size_t kMaxTraces = 250;
 static std::atomic<size_t> g_total_traces{0};
 static std::atomic<size_t> g_redirected_count{0};
+static std::atomic<size_t> g_mod_archive_reads{0};
+
+// Lock-free ring buffer of recently opened redirected GxArchivedFile004.mod.dat handles
+// so Detour_ReadFile has zero lock overhead on unrelated file I/O.
+static constexpr size_t kHandleSlots = 8;
+static std::array<std::atomic<uintptr_t>, kHandleSlots> g_mod_handles{};
+static std::atomic<uint32_t> g_mod_handle_cursor{0};
+static std::atomic<bool> g_has_mod_handles{false};
 
 static thread_local bool g_in_file_hook = false;
+
+static void RegisterModArchiveHandle(HANDLE h) {
+    if (h == INVALID_HANDLE_VALUE || h == nullptr) return;
+    uintptr_t val = reinterpret_cast<uintptr_t>(h);
+    for (auto& slot : g_mod_handles) {
+        if (slot.load(std::memory_order_relaxed) == val) {
+            return;
+        }
+    }
+    uint32_t idx = g_mod_handle_cursor.fetch_add(1, std::memory_order_relaxed) % kHandleSlots;
+    g_mod_handles[idx].store(val, std::memory_order_release);
+    g_has_mod_handles.store(true, std::memory_order_release);
+}
+
+static bool IsModArchiveHandle(HANDLE h) {
+    if (!g_has_mod_handles.load(std::memory_order_acquire) ||
+        h == INVALID_HANDLE_VALUE || h == nullptr) {
+        return false;
+    }
+    uintptr_t val = reinterpret_cast<uintptr_t>(h);
+    for (const auto& slot : g_mod_handles) {
+        if (slot.load(std::memory_order_relaxed) == val) {
+            return true;
+        }
+    }
+    return false;
+}
 
 static std::string WideToUtf8(const wchar_t* ws) {
     if (!ws || !*ws) return {};
@@ -59,6 +99,16 @@ static bool FileExistsW(const std::wstring& path) {
     return attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
 }
 
+static void EnsureModArchivePrepared(const std::wstring& mod_archive_path) {
+    auto& mgr = core::ModArchiveManager::Instance();
+    if (!mgr.IsLoaded()) {
+        if (mgr.Initialize(mod_archive_path)) {
+            // Sync saved loadout.ini to both memory overlay and on-disk archive before game reads it
+            mgr.ApplyCurrentLoadout(true);
+        }
+    }
+}
+
 static std::wstring TryResolveRedirectW(const wchar_t* original_path) {
     const auto& cfg = core::ModConfig::Instance();
     if (!cfg.enable_gdat_redirect || !original_path) {
@@ -70,7 +120,26 @@ static std::wstring TryResolveRedirectW(const wchar_t* original_path) {
         lower.find(".mod.dat") == std::string::npos) {
         std::wstring candidate = cfg.mods_dir + L"\\GxArchivedFile004.mod.dat";
         if (FileExistsW(candidate)) {
+            EnsureModArchivePrepared(candidate);
             return candidate;
+        }
+    }
+    return {};
+}
+
+static std::string TryResolveRedirectA(const char* original_path) {
+    const auto& cfg = core::ModConfig::Instance();
+    if (!cfg.enable_gdat_redirect || !original_path) {
+        return {};
+    }
+
+    std::string lower = ToLowerAscii(std::string(original_path));
+    if (lower.find("gxarchivedfile004.dat") != std::string::npos &&
+        lower.find(".mod.dat") == std::string::npos) {
+        std::wstring candidate = cfg.mods_dir + L"\\GxArchivedFile004.mod.dat";
+        if (FileExistsW(candidate)) {
+            EnsureModArchivePrepared(candidate);
+            return WideToUtf8(candidate.c_str());
         }
     }
     return {};
@@ -108,19 +177,24 @@ static HANDLE WINAPI Detour_CreateFileW(
     bool interesting = IsInterestingPath(lower);
 
     std::wstring redirected_path = TryResolveRedirectW(lpFileName);
-    LPCWSTR effective_path = redirected_path.empty() ? lpFileName : redirected_path.c_str();
+    const bool was_redir = !redirected_path.empty();
+    LPCWSTR effective_path = was_redir ? redirected_path.c_str() : lpFileName;
+    DWORD effective_share = was_redir ? (dwShareMode | FILE_SHARE_READ | FILE_SHARE_WRITE) : dwShareMode;
 
     HANDLE h = g_orig_CreateFileW(
-        effective_path, dwDesiredAccess, dwShareMode, lpSecurityAttributes,
+        effective_path, dwDesiredAccess, effective_share, lpSecurityAttributes,
         dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile);
+
+    if (was_redir && h != INVALID_HANDLE_VALUE) {
+        RegisterModArchiveHandle(h);
+    }
 
     if (interesting && core::ModConfig::Instance().trace_file_io) {
         const bool ok = (h != INVALID_HANDLE_VALUE);
-        const bool was_redir = !redirected_path.empty();
         RecordTrace(utf8, was_redir, ok);
         if (was_redir) {
-            LOG_INFO("[FileHook] REDIRECTED CreateFileW '%s' -> '%s' (ok=%d)",
-                     utf8.c_str(), WideToUtf8(redirected_path.c_str()).c_str(), ok ? 1 : 0);
+            LOG_INFO("[FileHook] REDIRECTED CreateFileW '%s' -> '%s' (ok=%d, handle=%p)",
+                     utf8.c_str(), WideToUtf8(redirected_path.c_str()).c_str(), ok ? 1 : 0, h);
         } else {
             LOG_INFO("[FileHook] CreateFileW '%s' (ok=%d)", utf8.c_str(), ok ? 1 : 0);
         }
@@ -128,23 +202,6 @@ static HANDLE WINAPI Detour_CreateFileW(
 
     g_in_file_hook = false;
     return h;
-}
-
-static std::string TryResolveRedirectA(const char* original_path) {
-    const auto& cfg = core::ModConfig::Instance();
-    if (!cfg.enable_gdat_redirect || !original_path) {
-        return {};
-    }
-
-    std::string lower = ToLowerAscii(std::string(original_path));
-    if (lower.find("gxarchivedfile004.dat") != std::string::npos &&
-        lower.find(".mod.dat") == std::string::npos) {
-        std::wstring candidate = cfg.mods_dir + L"\\GxArchivedFile004.mod.dat";
-        if (FileExistsW(candidate)) {
-            return WideToUtf8(candidate.c_str());
-        }
-    }
-    return {};
 }
 
 static HANDLE WINAPI Detour_CreateFileA(
@@ -167,19 +224,24 @@ static HANDLE WINAPI Detour_CreateFileA(
     bool interesting = IsInterestingPath(lower);
 
     std::string redirected = TryResolveRedirectA(lpFileName);
-    LPCSTR effective_path = redirected.empty() ? lpFileName : redirected.c_str();
+    const bool was_redir = !redirected.empty();
+    LPCSTR effective_path = was_redir ? redirected.c_str() : lpFileName;
+    DWORD effective_share = was_redir ? (dwShareMode | FILE_SHARE_READ | FILE_SHARE_WRITE) : dwShareMode;
 
     HANDLE h = g_orig_CreateFileA(
-        effective_path, dwDesiredAccess, dwShareMode, lpSecurityAttributes,
+        effective_path, dwDesiredAccess, effective_share, lpSecurityAttributes,
         dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile);
+
+    if (was_redir && h != INVALID_HANDLE_VALUE) {
+        RegisterModArchiveHandle(h);
+    }
 
     if (interesting && core::ModConfig::Instance().trace_file_io) {
         const bool ok = (h != INVALID_HANDLE_VALUE);
-        const bool was_redir = !redirected.empty();
         RecordTrace(path_str, was_redir, ok);
         if (was_redir) {
-            LOG_INFO("[FileHook] REDIRECTED CreateFileA '%s' -> '%s' (ok=%d)",
-                     path_str.c_str(), redirected.c_str(), ok ? 1 : 0);
+            LOG_INFO("[FileHook] REDIRECTED CreateFileA '%s' -> '%s' (ok=%d, handle=%p)",
+                     path_str.c_str(), redirected.c_str(), ok ? 1 : 0, h);
         } else {
             LOG_INFO("[FileHook] CreateFileA '%s' (ok=%d)", path_str.c_str(), ok ? 1 : 0);
         }
@@ -187,6 +249,51 @@ static HANDLE WINAPI Detour_CreateFileA(
 
     g_in_file_hook = false;
     return h;
+}
+
+static BOOL WINAPI Detour_ReadFile(
+    HANDLE hFile,
+    LPVOID lpBuffer,
+    DWORD nNumberOfBytesToRead,
+    LPDWORD lpNumberOfBytesRead,
+    LPOVERLAPPED lpOverlapped) {
+    // Fast path for 99.99% of calls not targeting the redirected mod archive
+    if (g_in_file_hook || !IsModArchiveHandle(hFile)) {
+        return g_orig_ReadFile(hFile, lpBuffer, nNumberOfBytesToRead, lpNumberOfBytesRead, lpOverlapped);
+    }
+
+    g_in_file_hook = true;
+    uint64_t read_offset = 0;
+    bool have_offset = false;
+    if (lpOverlapped != nullptr) {
+        read_offset = (static_cast<uint64_t>(lpOverlapped->OffsetHigh) << 32) |
+                      static_cast<uint64_t>(lpOverlapped->Offset);
+        have_offset = true;
+    } else {
+        LARGE_INTEGER zero{};
+        LARGE_INTEGER cur{};
+        if (SetFilePointerEx(hFile, zero, &cur, FILE_CURRENT)) {
+            read_offset = static_cast<uint64_t>(cur.QuadPart);
+            have_offset = true;
+        }
+    }
+
+    BOOL ok = g_orig_ReadFile(hFile, lpBuffer, nNumberOfBytesToRead, lpNumberOfBytesRead, lpOverlapped);
+    g_mod_archive_reads.fetch_add(1, std::memory_order_relaxed);
+
+    if (ok && have_offset && lpBuffer && lpNumberOfBytesRead && *lpNumberOfBytesRead > 0) {
+        size_t overlaid = core::ModArchiveManager::Instance().OverlayReadRange(
+            read_offset,
+            static_cast<uint8_t*>(lpBuffer),
+            static_cast<size_t>(*lpNumberOfBytesRead));
+        if (overlaid > 0) {
+            LOG_INFO("[FileHook] Hot-overlaid %zu bytes at GDAT004 offset 0x%llx",
+                     overlaid, static_cast<unsigned long long>(read_offset));
+        }
+    }
+
+    g_in_file_hook = false;
+    return ok;
 }
 
 bool InstallFileHooks() {
@@ -200,6 +307,7 @@ bool InstallFileHooks() {
 
     void* pCreateFileW = reinterpret_cast<void*>(GetProcAddress(mod, "CreateFileW"));
     void* pCreateFileA = reinterpret_cast<void*>(GetProcAddress(mod, "CreateFileA"));
+    void* pReadFile = reinterpret_cast<void*>(GetProcAddress(mod, "ReadFile"));
 
     bool ok = true;
     if (pCreateFileW) {
@@ -217,6 +325,14 @@ bool InstallFileHooks() {
             LOG_INFO("[FileHook] Hooked CreateFileA @ %p", pCreateFileA);
         } else {
             LOG_WARN("[FileHook] Failed to hook CreateFileA (non-fatal)");
+        }
+    }
+    if (pReadFile) {
+        if (MH_CreateHook(pReadFile, &Detour_ReadFile, reinterpret_cast<void**>(&g_orig_ReadFile)) == MH_OK &&
+            MH_EnableHook(pReadFile) == MH_OK) {
+            LOG_INFO("[FileHook] Hooked ReadFile @ %p (M2 live loadout overlay)", pReadFile);
+        } else {
+            LOG_WARN("[FileHook] Failed to hook ReadFile (disk-only fallback)");
         }
     }
     return ok;
@@ -237,6 +353,10 @@ size_t GetTotalFileTraceCount() {
 
 size_t GetRedirectedFileCount() {
     return g_redirected_count.load(std::memory_order_relaxed);
+}
+
+size_t GetModArchiveReadCount() {
+    return g_mod_archive_reads.load(std::memory_order_relaxed);
 }
 
 }  // namespace hooks

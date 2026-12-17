@@ -23,16 +23,20 @@ LeftAliveMod/
 ├── tools/
 │   ├── gdat_tool.py      # GDAT 哈希计算 / 索引检查 / 解包 / 补丁打包工具
 │   ├── dt2_tool.py       # Orochi dt2 (BILZ/ZLIB) 无损双向编解码工具 (dt2 <-> JSON)
+│   ├── luajit_tool.py    # LuaJIT 2.0 字节码编译器封装 (与 004.dat 逐字节一致)
+│   ├── build_m2_patch.py # M2 机甲自由战斗 GDAT 补丁包生成器 (覆盖全部 11 个机甲章节)
 │   └── catalog_game_data.py # 批量扫描归档并生成 data/game_catalog.json 与 docs/DATA_CATALOG.md
 ├── tests/
 │   ├── test_dt2_roundtrip.py # dt2 编解码合成测试 + 352 张真实游戏表往返测试
-│   └── test_gdat_tool.py     # GDAT 哈希与补丁归档往返测试
+│   ├── test_gdat_tool.py     # GDAT 哈希与补丁归档往返测试
+│   └── test_m2_patch.py      # M2 补丁构建、定长 dt2 不变式与 LuaJIT 2.0 字节码测试
 ├── src/
-│   └── plugin/           # C++20 运行时插件 (version.dll 代理 + D3D11 ImGui + 文件/LuaJIT 探针)
+│   └── plugin/           # C++20 运行时插件 (version.dll 代理 + D3D11 ImGui + ReadFile 热覆写)
 ├── scripts/
+│   ├── build_luajit.ps1  # 编译官方 LuaJIT 2.0 x64 字节码编译器
 │   ├── build_plugin.ps1  # CMake + VS2022 (x64) 一键编译 version.dll
-│   └── deploy_plugin.ps1 # 一键部署 / -Uninstall 卸载至游戏目录
-└── mods/                 # (M2+) 自定义模式 Lua 脚本与数据表覆写文件
+│   └── deploy_plugin.ps1 # 一键部署 version.dll + 构建 M2 补丁包 / -Uninstall 卸载
+└── mods/                 # 运行时自定义模式配置与归档输出目录
 ```
 
 ## 本地开发环境
@@ -41,17 +45,22 @@ LeftAliveMod/
 - **编译器**：Visual Studio 2022 Professional（C++20 / x64）+ CMake
 - **脚本与分析工具**：Python 3（`tools/` 与 `tests/` 仅依赖标准库）
 
-## 编译与部署运行时插件（M1）
+## 编译与部署运行时插件与 M2 机甲补丁（M1 + M2）
 
 ```powershell
+# 0. （首次）构建官方 LuaJIT 2.0 x64 字节码编译器
+.\scripts\build_luajit.ps1
+
 # 1. 编译 Release x64 version.dll（首次运行会自动拉取 MinHook 与 Dear ImGui v1.91.6）
 .\scripts\build_plugin.ps1 -Config Release
 
-# 2. 部署到游戏目录（不会修改任何原版文件）
+# 2. 一键部署 version.dll 并生成 mods\GxArchivedFile004.mod.dat（不修改任何原版文件）
 .\scripts\deploy_plugin.ps1 -Config Release
 
-# 3. 通过 Steam 启动 LEFT ALIVE，按 F8 开关覆层界面，日志输出位于：
-#    E:\SteamLibrary\steamapps\common\LEFT ALIVE\game\bin\win\LeftAliveMod.log
+# 3. 通过 Steam 启动 LEFT ALIVE：
+#    - 标题界面按 F8 打开机库面板，选择机体（Volk / Zenith HW2 / Zhelanie P3 等）与 4 槽武器，点击 Apply Loadout Now
+#    - 点 New Game（进 Chapter 1）或读取任意原生机甲章节存档，即可直接开局登机战斗并禁用自动存档
+#    - 运行日志位于：E:\SteamLibrary\steamapps\common\LEFT ALIVE\game\bin\win\LeftAliveMod.log
 
 # 如需完全卸载还原：
 .\scripts\deploy_plugin.ps1 -Uninstall

@@ -16,5 +16,6 @@ void UninstallFileHooks();
 std::vector<FileTraceEntry> GetRecentFileTraces();
 size_t GetTotalFileTraceCount();
 size_t GetRedirectedFileCount();
+size_t GetModArchiveReadCount();
 
 }  // namespace hooks

@@ -53,6 +53,8 @@ add_library(version SHARED
     core/logger.cpp
     core/config.h
     core/config.cpp
+    core/gdat_patcher.h
+    core/gdat_patcher.cpp
     core/mem_scanner.h
     core/mem_scanner.cpp
     hooks/dx11_overlay.h

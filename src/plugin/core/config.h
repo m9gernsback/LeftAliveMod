@@ -14,7 +14,7 @@ struct WanzerPresetOption {
 struct WeaponOption {
     int id;
     const char* label;
-    bool is_shoulder;
+    bool two_handed;
 };
 
 struct MapOption {
@@ -24,17 +24,17 @@ struct MapOption {
 };
 
 struct ModConfig {
-    // Wanzer Free Battle selections (consumed in M2/M3)
-    int selected_wanzer_idx = 0;
-    int selected_map_idx = 11;  // Default: Ch130 (New Town: Main Street)
-    int weapon_l_arm = 5010;    // Machine Gun
-    int weapon_r_arm = 5300;    // Arm Shield
-    int weapon_l_shd = 5200;    // Railgun
-    int weapon_r_shd = 5100;    // Missile Pod
+    // Wanzer Free Battle selections (active in M2)
+    int selected_wanzer_idx = 0;   // Default: Volk (playerWAP)
+    int selected_map_idx = 0;      // Default: Ch010 (Plaza of Prayer - New Game)
+    int weapon_r_arm = 5010;       // Slot 0: Right Arm (Machine Gun)
+    int weapon_l_arm = 5300;       // Slot 1: Left Arm  (Arm Shield)
+    int weapon_r_shd = 5200;       // Slot 2: Right Shoulder (Railgun)
+    int weapon_l_shd = 5100;       // Slot 3: Left Shoulder  (Missile Pod L)
     bool auto_board_on_start = true;
     bool disable_story_autosave = true;
 
-    // M1 Diagnostics & Runtime Override controls
+    // Diagnostics & Runtime Override controls
     bool trace_file_io = true;
     bool enable_gdat_redirect = true;
 
@@ -43,11 +43,16 @@ struct ModConfig {
     std::wstring mods_dir;
 
     static ModConfig& Instance();
+
+    bool LoadFromDisk();
+    bool SaveToDisk() const;
+    const WanzerPresetOption& SelectedWanzer() const;
 };
 
 const WanzerPresetOption* GetWanzerPresets(size_t& count);
 const WeaponOption* GetArmWeapons(size_t& count);
-const WeaponOption* GetShoulderWeapons(size_t& count);
+const WeaponOption* GetRightShoulderWeapons(size_t& count);
+const WeaponOption* GetLeftShoulderWeapons(size_t& count);
 const MapOption* GetMapOptions(size_t& count);
 
 }  // namespace core

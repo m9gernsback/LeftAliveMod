@@ -4,8 +4,10 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <string>
 
 #include "core/config.h"
+#include "core/gdat_patcher.h"
 #include "core/logger.h"
 #include "hooks/dx11_overlay.h"
 #include "hooks/file_hook.h"
@@ -13,24 +15,33 @@
 
 namespace ui {
 
+static std::string g_ui_feedback;
+static bool g_ui_feedback_ok = true;
+
 void RenderStartupToast() {
     ImGui::SetNextWindowPos(ImVec2(16.0f, 16.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.70f);
+    ImGui::SetNextWindowBgAlpha(0.72f);
     constexpr ImGuiWindowFlags flags =
         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
         ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs;
     if (ImGui::Begin("##LeftAliveModToast", nullptr, flags)) {
-        ImGui::TextColored(ImVec4(0.4f, 0.9f, 1.0f, 1.0f), "LeftAliveMod v0.1 (M1)");
+        ImGui::TextColored(ImVec4(0.4f, 0.95f, 1.0f, 1.0f), "LeftAliveMod v0.2 (M2)");
         ImGui::SameLine();
-        ImGui::TextDisabled("| Press F8 for Wanzer Mode & Diagnostics");
+        if (core::ModArchiveManager::Instance().IsLoaded()) {
+            ImGui::TextColored(ImVec4(0.35f, 1.0f, 0.55f, 1.0f), "[Patch Active]");
+            ImGui::SameLine();
+        }
+        ImGui::TextDisabled("| Press F8 for Wanzer Hangar");
     }
     ImGui::End();
 }
 
-static void RenderWeaponCombo(const char* label, int& weapon_id, bool shoulder) {
-    size_t count = 0;
-    const auto* list = shoulder ? core::GetShoulderWeapons(count) : core::GetArmWeapons(count);
+static bool RenderWeaponCombo(const char* label,
+                              int& weapon_id,
+                              const core::WeaponOption* list,
+                              size_t count,
+                              bool* out_is_two_handed = nullptr) {
     const char* preview = "(Custom ID)";
     for (size_t i = 0; i < count; ++i) {
         if (list[i].id == weapon_id) {
@@ -38,24 +49,83 @@ static void RenderWeaponCombo(const char* label, int& weapon_id, bool shoulder) 
             break;
         }
     }
+    bool changed = false;
     if (ImGui::BeginCombo(label, preview)) {
         for (size_t i = 0; i < count; ++i) {
             const bool selected = (list[i].id == weapon_id);
             if (ImGui::Selectable(list[i].label, selected)) {
                 weapon_id = list[i].id;
+                changed = true;
+                if (out_is_two_handed) *out_is_two_handed = list[i].two_handed;
             }
             if (selected) ImGui::SetItemDefaultFocus();
         }
         ImGui::EndCombo();
     }
+    return changed;
+}
+
+static void ApplyAndReport() {
+    auto res = core::ModArchiveManager::Instance().ApplyCurrentLoadout(true);
+    g_ui_feedback_ok = res.ok;
+    g_ui_feedback = res.message;
 }
 
 static void RenderHangarTab() {
     auto& cfg = core::ModConfig::Instance();
+    auto& mgr = core::ModArchiveManager::Instance();
 
-    ImGui::TextWrapped(
-        "Wanzer Free Battle Mode configuration (M1 UI skeleton -> active injection in M2/M3).");
+    if (mgr.IsLoaded()) {
+        ImGui::TextColored(ImVec4(0.35f, 1.0f, 0.55f, 1.0f),
+                           "M2 Patch Active: %zu Wanzer chapters ready (Ch010 New Game + Ch030/060~140)",
+                           mgr.GetTrackedSlotCount());
+    } else {
+        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f),
+                           "M2 Patch Not Found: mods\\GxArchivedFile004.mod.dat missing!");
+    }
+    ImGui::TextDisabled("Tip: Configure chassis & weapons below, click Apply, then start New Game (Ch010) or load any Wanzer chapter.");
     ImGui::Separator();
+
+    // Quick Loadout Presets
+    ImGui::Text("Quick Presets:");
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Volk Balanced")) {
+        cfg.selected_wanzer_idx = 0;  // Volk
+        cfg.weapon_r_arm = 5010;
+        cfg.weapon_l_arm = 5300;
+        cfg.weapon_r_shd = 5200;
+        cfg.weapon_l_shd = 5100;
+        ApplyAndReport();
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Zenith Dual-Rifle")) {
+        cfg.selected_wanzer_idx = 1;  // Zenith HW2
+        cfg.weapon_r_arm = 5030;
+        cfg.weapon_l_arm = 5030;
+        cfg.weapon_r_shd = 5211;
+        cfg.weapon_l_shd = 5100;
+        ApplyAndReport();
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Zhelanie Heavy")) {
+        cfg.selected_wanzer_idx = 2;  // Zhelanie P3
+        cfg.weapon_r_arm = 5510;      // Bazooka [2H]
+        cfg.weapon_l_arm = 255;       // Empty
+        cfg.weapon_r_shd = 5231;      // Grenade R
+        cfg.weapon_l_shd = 5220;      // Rocket L
+        ApplyAndReport();
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Arcade Infinite")) {
+        cfg.selected_wanzer_idx = 0;  // Volk
+        cfg.weapon_r_arm = 5000;      // 9999 MG
+        cfg.weapon_l_arm = 5419;      // 999 Pile Bunker
+        cfg.weapon_r_shd = 5200;      // Railgun
+        cfg.weapon_l_shd = 5210;      // Gatling L
+        ApplyAndReport();
+    }
+
+    ImGui::Spacing();
 
     // 1. Wanzer Preset selector
     size_t wap_cnt = 0;
@@ -78,50 +148,61 @@ static void RenderHangarTab() {
                         waps[cfg.selected_wanzer_idx].entity_id);
 
     ImGui::Spacing();
-    ImGui::Text("4-Slot Armament Loadout:");
-    RenderWeaponCombo("Left Arm", cfg.weapon_l_arm, false);
-    RenderWeaponCombo("Right Arm", cfg.weapon_r_arm, false);
-    RenderWeaponCombo("Left Shoulder", cfg.weapon_l_shd, true);
-    RenderWeaponCombo("Right Shoulder", cfg.weapon_r_shd, true);
+    ImGui::Text("4-Slot Armament Loadout (Exact Game Slot Order):");
+    size_t arm_cnt = 0, rshd_cnt = 0, lshd_cnt = 0;
+    const auto* arms = core::GetArmWeapons(arm_cnt);
+    const auto* rshds = core::GetRightShoulderWeapons(rshd_cnt);
+    const auto* lshds = core::GetLeftShoulderWeapons(lshd_cnt);
+
+    bool picked_2h = false;
+    if (RenderWeaponCombo("Slot 0 - Right Arm", cfg.weapon_r_arm, arms, arm_cnt, &picked_2h)) {
+        if (picked_2h) {
+            cfg.weapon_l_arm = 255;  // Two-handed weapon clears Left Arm automatically
+        }
+    }
+    RenderWeaponCombo("Slot 1 - Left Arm", cfg.weapon_l_arm, arms, arm_cnt);
+    RenderWeaponCombo("Slot 2 - Right Shoulder", cfg.weapon_r_shd, rshds, rshd_cnt);
+    RenderWeaponCombo("Slot 3 - Left Shoulder", cfg.weapon_l_shd, lshds, lshd_cnt);
 
     ImGui::Spacing();
     ImGui::Separator();
 
-    // 2. Map selector
-    size_t map_cnt = 0;
-    const auto* maps = core::GetMapOptions(map_cnt);
-    if (cfg.selected_map_idx < 0 || static_cast<size_t>(cfg.selected_map_idx) >= map_cnt) {
-        cfg.selected_map_idx = 0;
-    }
-    if (ImGui::BeginCombo("Target Map / Chapter", maps[cfg.selected_map_idx].label)) {
-        for (size_t i = 0; i < map_cnt; ++i) {
-            bool sel = (static_cast<int>(i) == cfg.selected_map_idx);
-            if (ImGui::Selectable(maps[i].label, sel)) {
-                cfg.selected_map_idx = static_cast<int>(i);
-            }
-            if (sel) ImGui::SetItemDefaultFocus();
-        }
-        ImGui::EndCombo();
-    }
-    ImGui::TextDisabled("  Chapter ID: %03d | Native PlayerWanzer: %s",
-                        maps[cfg.selected_map_idx].chapter_id,
-                        maps[cfg.selected_map_idx].has_native_player_wap ? "Yes" : "Needs missionUnit merge (M3)");
-
     ImGui::Checkbox("Auto-board Wanzer on mission start (l_rideWap)", &cfg.auto_board_on_start);
     ImGui::Checkbox("Disable Story Auto-Save (Protect main save)", &cfg.disable_story_autosave);
+
+    ImGui::Spacing();
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.52f, 0.28f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.20f, 0.65f, 0.35f, 1.0f));
+    if (ImGui::Button("Apply Loadout Now (Hot-Swap + Save)", ImVec2(320, 34))) {
+        ApplyAndReport();
+    }
+    ImGui::PopStyleColor(2);
+
+    ImGui::SameLine();
+    ImGui::TextDisabled("Live ReadFile overlays: %zu", mgr.GetOverlayHitCount());
+
+    if (!g_ui_feedback.empty()) {
+        ImGui::TextColored(
+            g_ui_feedback_ok ? ImVec4(0.35f, 1.0f, 0.55f, 1.0f) : ImVec4(1.0f, 0.55f, 0.3f, 1.0f),
+            "%s", g_ui_feedback.c_str());
+    } else {
+        ImGui::TextDisabled("Status: %s", mgr.GetLastApplyStatus().c_str());
+    }
 }
 
 static void RenderDiagnosticsTab() {
     auto& cfg = core::ModConfig::Instance();
+    auto& mgr = core::ModArchiveManager::Instance();
 
-    // Experiment A: File I/O & GDAT Redirect
-    ImGui::TextColored(ImVec4(0.4f, 0.9f, 1.0f, 1.0f), "Experiment A: File I/O & GDAT Override");
+    ImGui::TextColored(ImVec4(0.4f, 0.9f, 1.0f, 1.0f), "File I/O, GDAT Redirect & Live Hot-Overlay");
     ImGui::Checkbox("Trace Game Resource Opens (CreateFileW/A)", &cfg.trace_file_io);
     ImGui::SameLine();
     ImGui::Checkbox("Redirect GxArchivedFile004.dat -> mods/", &cfg.enable_gdat_redirect);
-    ImGui::Text("Traced opens: %zu | Redirected: %zu",
+    ImGui::Text("Traced opens: %zu | Redirected: %zu | Mod004 ReadFile calls: %zu | Overlay hits: %zu",
                 hooks::GetTotalFileTraceCount(),
-                hooks::GetRedirectedFileCount());
+                hooks::GetRedirectedFileCount(),
+                hooks::GetModArchiveReadCount(),
+                mgr.GetOverlayHitCount());
 
     if (ImGui::BeginChild("FileTraceBox", ImVec2(0, 140), true)) {
         auto traces = hooks::GetRecentFileTraces();
@@ -139,15 +220,14 @@ static void RenderDiagnosticsTab() {
     ImGui::Spacing();
     ImGui::Separator();
 
-    // Experiment B: LuaJIT & Engine Probe
-    ImGui::TextColored(ImVec4(0.4f, 0.9f, 1.0f, 1.0f), "Experiment B: Decrypted .link / LuaJIT 2.0.4 Probe");
+    ImGui::TextColored(ImVec4(0.4f, 0.9f, 1.0f, 1.0f), "Decrypted .link / LuaJIT 2.0.4 Probe");
     if (ImGui::Button("Re-Scan Memory Now")) {
         hooks::RunLuaJitAndEngineProbe();
     }
     ImGui::SameLine();
     ImGui::TextDisabled(hooks::HasProbeCompleted() ? "(Scan complete)" : "(Pending...)");
 
-    if (ImGui::BeginTable("ProbeTable", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY, ImVec2(0, 190))) {
+    if (ImGui::BeginTable("ProbeTable", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY, ImVec2(0, 180))) {
         ImGui::TableSetupColumn("Anchor");
         ImGui::TableSetupColumn("Str RVA");
         ImGui::TableSetupColumn("Xrefs");
@@ -197,15 +277,15 @@ static void RenderLogTab() {
 }
 
 void RenderModOverlay() {
-    ImGui::SetNextWindowSize(ImVec2(760, 560), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(780, 580), ImGuiCond_FirstUseEver);
     bool open = hooks::IsOverlayVisible();
-    if (ImGui::Begin("LeftAliveMod - Wanzer Free Battle [M1]", &open)) {
+    if (ImGui::Begin("LeftAliveMod - Wanzer Free Battle [M2]", &open)) {
         if (ImGui::BeginTabBar("MainTabs")) {
-            if (ImGui::BeginTabItem("Wanzer Hangar (M2)")) {
+            if (ImGui::BeginTabItem("Wanzer Hangar [M2]")) {
                 RenderHangarTab();
                 ImGui::EndTabItem();
             }
-            if (ImGui::BeginTabItem("M1 Diagnostics")) {
+            if (ImGui::BeginTabItem("Diagnostics")) {
                 RenderDiagnosticsTab();
                 ImGui::EndTabItem();
             }

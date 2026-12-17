@@ -2,7 +2,8 @@ param(
     [string]$GameBinDir = "E:\SteamLibrary\steamapps\common\LEFT ALIVE\game\bin\win",
     [ValidateSet("Release", "Debug")]
     [string]$Config = "Release",
-    [switch]$Uninstall
+    [switch]$Uninstall,
+    [switch]$SkipM2Patch
 )
 
 $ErrorActionPreference = "Stop"
@@ -11,13 +12,14 @@ $BuiltDll = Join-Path $RepoRoot "build\plugin\$Config\version.dll"
 $TargetDll = Join-Path $GameBinDir "version.dll"
 $TargetLog = Join-Path $GameBinDir "LeftAliveMod.log"
 $ModsDir   = Join-Path $GameBinDir "mods"
+$ModPatch  = Join-Path $ModsDir "GxArchivedFile004.mod.dat"
 
 if (-not (Test-Path $GameBinDir)) {
     throw "Game bin directory not found: $GameBinDir"
 }
 
 if ($Uninstall) {
-    foreach ($f in @($TargetDll, $TargetLog)) {
+    foreach ($f in @($TargetDll, $TargetLog, $ModPatch)) {
         if (Test-Path $f) {
             Remove-Item -Force $f
             Write-Host "[LeftAliveMod] Removed $f" -ForegroundColor Yellow
@@ -36,6 +38,15 @@ if (-not (Test-Path $ModsDir)) {
     New-Item -ItemType Directory -Path $ModsDir | Out-Null
 }
 
+if (-not $SkipM2Patch) {
+    $GameResDir = [System.IO.Path]::GetFullPath((Join-Path $GameBinDir "..\..\resource\masterWin64"))
+    Write-Host "[LeftAliveMod] Building M2 GDAT override archive ($ModPatch)..." -ForegroundColor Cyan
+    & python (Join-Path $RepoRoot "tools\build_m2_patch.py") --game-res $GameResDir --output $ModPatch
+    if ($LASTEXITCODE -ne 0) {
+        throw "build_m2_patch.py failed with exit code $LASTEXITCODE"
+    }
+}
+
 Write-Host "[LeftAliveMod] Deployed: $TargetDll" -ForegroundColor Green
 Write-Host "[LeftAliveMod] Mods dir: $ModsDir" -ForegroundColor Cyan
-Write-Host "[LeftAliveMod] Launch LEFT ALIVE via Steam, press F8 in-game, and check $TargetLog" -ForegroundColor Cyan
+Write-Host "[LeftAliveMod] Launch LEFT ALIVE via Steam, press F8 in-game to customize Wanzer & weapons, then start New Game (Ch010) or load any Wanzer chapter." -ForegroundColor Cyan

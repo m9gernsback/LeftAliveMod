@@ -89,13 +89,13 @@ flowchart TB
 
 ---
 
-### M2：最小可玩原型（MVP）— 任意机甲 × 原版机甲地图
-- [ ] 选取 1 张原版自带机甲的章节地图（如 Chapter 3 / Chapter 7 / Chapter 13）作为首个沙盒试验场
-- [ ] 实现 **自定义机甲配置注入**：
-  - 在 ImGui 面板选择机体（`playerWAP` / `playerOldWAP` / `playerWAP_G` / `playerWAP_B`）及 4 个武器槽位
-  - 进入关卡时，通过动态覆写 `playerWapPlacementData` + 自定义初始化脚本，直接跳过过场 RTD，调用 `l_addPlayerWapGroup` + `l_rideWap(0)` 实现**开局直接坐进所选 Wanzer**
-  - 自动关闭主线自动存档（`l_setAutoSaveEnable(false)`）
-- [ ] 验证切换 4 种玩家 Wanzer 型号与不同武器组合时，模型、动画、音效、开火与推进冲刺均正常
+### M2：最小可玩原型（MVP）— 任意机甲 × 原版机甲地图（开发已完成，待实机验收）
+- [x] 覆盖全部 11 张原版自带玩家机甲的章节地图（`Ch010` New Game 入口、`Ch030`、`Ch060`~`Ch140`）作为 M2 沙盒试验场
+- [x] 实现 **自定义机甲配置注入与免重启热更新**：
+  - 集成官方 LuaJIT 2.0 编译器（`tools/luajit_tool.py`），验证与原版 `004.dat` 字节码 100% 逐字节一致
+  - 编写 `tools/build_m2_patch.py`，以定长未压缩 `BILZ flag=0` 覆写 `playerWapPlacementData%03d`，自动合并全机甲武器/AI（`missionUnit%03d`）与 `wap001~003` 音效（`missionSound%03d`），并注入跳过开场 RTD、解锁 4 槽武装、调用 `l_rideWap` 自动登机与 `l_setAutoSaveEnable(false)` 禁自动存档的 `MISSION_%03d_0000` 脚本
+  - 升级 C++ 插件（`core/gdat_patcher.cpp` + `hooks/file_hook.cpp` + `ui/mod_ui.cpp`）：在 `F8` 机库面板选择 6 种机体预设与精确 4 槽武装（右臂/左臂/右肩/左肩）并点击 `Apply Loadout Now`，通过纯 C++ 原地重编码 + `ReadFile` 内存覆写 + 磁盘同步实时生效
+- [ ] **实机验收**：在游戏内切换 Volk / Zenith HW2 / Zhelanie P3 与不同武器组合，确认模型、动画、音效、开火、冲刺与自动存档禁用均正常
 
 **阶段验收标准**：玩家在界面选择任意一台 Wanzer 与武器组合并载入试验地图，进入游戏后直接处于所选机甲驾驶舱内且可正常移动、冲刺与射击，不崩溃且不覆盖主线存档。
 
