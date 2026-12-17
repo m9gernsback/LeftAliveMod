@@ -66,7 +66,14 @@ Offset 0x08: Entry[file_count]  (每项 20 字节)
 | `0x4755c663` | `cms\0` | 碰撞网格 |
 | `0x3ce77fbd` | `spk\0` | 着色器包（内含 DXBC） |
 
-> **关键待解项（M1 阶段解决）**：`h1`/`h2` 的精确哈希函数（非标准 CRC32 / FNV-1 / DJB2 / SDBM）。由于运行时必定在 `GxArchiveFile` 查找路径时调用该哈希函数，我们在 M1 阶段既可通过运行时钩子直接抓取所有 `(path -> h1, h2)` 映射表，也可在解密后的内存中直接定位并还原该哈希算法。
+> **已破解 `h1` 路径哈希算法（M0 实测验证 100% 命中）**：
+> - `h1` 为初值 `37`（`0x25`）、乘数 `37` 的 32 位多项式滚动哈希（区分大小写、使用 `/` 路径分隔符、不含扩展名）：
+>   ```python
+>   h = 37
+>   for b in path.encode("ascii"):
+>       h = (h * 37 + b) & 0xFFFFFFFF
+>   ```
+> - 例如 `gdat_hash("asset/csv/equipParam") == 0x365acc30`，`gdat_hash("asset/mission/csv/missionData130/playerWapPlacementData130") == 0x1c6ab27f`，全部核心表与 22 个章节（16 主线 + 6 测试）均 100% 命中；`missionAsset%03d`、`missionUnit%03d`、`missionSound%03d` 亦均为标准 `dt2` 表。
 
 ---
 

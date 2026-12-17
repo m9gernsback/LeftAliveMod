@@ -1,0 +1,3246 @@
+{
+  "gdat_hash_algorithm": {
+    "seed": 37,
+    "multiplier": 37,
+    "mask": "0xFFFFFFFF",
+    "case_sensitive": true,
+    "separator": "/"
+  },
+  "core_tables": [
+    {
+      "path": "asset/csv/equipParam",
+      "ext": "dt2",
+      "h1": "0x365acc30",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/equipCommonParam",
+      "ext": "dt2",
+      "h1": "0x90e00c81",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/equipLockOnParam",
+      "ext": "dt2",
+      "h1": "0x43fddb7e",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/armorParam",
+      "ext": "dt2",
+      "h1": "0x83e686f5",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/bulletParam",
+      "ext": "dt2",
+      "h1": "0xc53f85d4",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/difficultyParam",
+      "ext": "dt2",
+      "h1": "0x9bed9847",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/missionStart",
+      "ext": "dt2",
+      "h1": "0x74b43957",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/wap/wapStatus",
+      "ext": "dt2",
+      "h1": "0xeeb8fd4a",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/wap/wapSystemParam",
+      "ext": "dt2",
+      "h1": "0x9956c190",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/wap/wapActionParam",
+      "ext": "dt2",
+      "h1": "0x4e451221",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/wap/wapActionCancel",
+      "ext": "dt2",
+      "h1": "0x1a3d3476",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/wap/wapCameraParam",
+      "ext": "dt2",
+      "h1": "0x394854b8",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/wap/wapDamageFilterTable",
+      "ext": "dt2",
+      "h1": "0x17d7b573",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/weaponWapAim",
+      "ext": "dt2",
+      "h1": "0x1927b880",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/csv/weaponWapPartsFlag",
+      "ext": "dt2",
+      "h1": "0x9798ba61",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/mission/csv/missionCommonData",
+      "ext": "dt2",
+      "h1": "0x5c95b255",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile003.dat"
+    },
+    {
+      "path": "asset/mission/csv/missionParamData",
+      "ext": "dt2",
+      "h1": "0x4de83429",
+      "h2": "0xc9460c63",
+      "archive": "GxArchivedFile003.dat"
+    },
+    {
+      "path": "asset/mission/event/common/common",
+      "ext": "lua",
+      "h1": "0xf2be6f97",
+      "h2": "0x7735e52e",
+      "archive": "GxArchivedFile004.dat"
+    },
+    {
+      "path": "asset/mission/event/common/common",
+      "ext": "luac",
+      "h1": "0xf2be6f97",
+      "h2": "0x62e4da11",
+      "archive": "GxArchivedFile004.dat"
+    }
+  ],
+  "wap_status": [
+    {
+      "status_id": 0,
+      "body_hp": 45600,
+      "col3": 3600,
+      "col4": 3000,
+      "legs_hp": 16800,
+      "arm_l_hp": 8400,
+      "arm_r_hp": 8400,
+      "extra_cols": [
+        14400,
+        9000,
+        10000,
+        14400,
+        9000,
+        10000,
+        120,
+        2,
+        2
+      ]
+    },
+    {
+      "status_id": 1,
+      "body_hp": 50400,
+      "col3": 3000,
+      "col4": 3000,
+      "legs_hp": 24000,
+      "arm_l_hp": 12000,
+      "arm_r_hp": 12000,
+      "extra_cols": [
+        16000,
+        10000,
+        10000,
+        16000,
+        10000,
+        10000,
+        120,
+        2,
+        2
+      ]
+    },
+    {
+      "status_id": 2,
+      "body_hp": 57600,
+      "col3": 3600,
+      "col4": 10000,
+      "legs_hp": 12000,
+      "arm_l_hp": 6000,
+      "arm_r_hp": 6000,
+      "extra_cols": [
+        9600,
+        6000,
+        10000,
+        9600,
+        6000,
+        10000,
+        150,
+        2,
+        2
+      ]
+    },
+    {
+      "status_id": 3,
+      "body_hp": 33600,
+      "col3": 0,
+      "col4": 0,
+      "legs_hp": 0,
+      "arm_l_hp": 0,
+      "arm_r_hp": 0,
+      "extra_cols": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        100000,
+        2,
+        2
+      ]
+    },
+    {
+      "status_id": 4,
+      "body_hp": 40000,
+      "col3": 1500,
+      "col4": 1500,
+      "legs_hp": 11500,
+      "arm_l_hp": 6500,
+      "arm_r_hp": 6500,
+      "extra_cols": [
+        9600,
+        5000,
+        10000,
+        9600,
+        5000,
+        10000,
+        120,
+        1,
+        1
+      ]
+    },
+    {
+      "status_id": 5,
+      "body_hp": 48000,
+      "col3": 2400,
+      "col4": 1500,
+      "legs_hp": 8000,
+      "arm_l_hp": 4000,
+      "arm_r_hp": 4000,
+      "extra_cols": [
+        7800,
+        6000,
+        10000,
+        7800,
+        6000,
+        10000,
+        150,
+        1,
+        1
+      ]
+    },
+    {
+      "status_id": 6,
+      "body_hp": 100000,
+      "col3": 5000,
+      "col4": 10000,
+      "legs_hp": 5000,
+      "arm_l_hp": 10000,
+      "arm_r_hp": 10000,
+      "extra_cols": [
+        5000,
+        10000,
+        10000,
+        5000,
+        10000,
+        10000,
+        200,
+        1,
+        1
+      ]
+    },
+    {
+      "status_id": 7,
+      "body_hp": 50000,
+      "col3": 2000,
+      "col4": 10000,
+      "legs_hp": 2000,
+      "arm_l_hp": 10000,
+      "arm_r_hp": 10000,
+      "extra_cols": [
+        2000,
+        10000,
+        10000,
+        2000,
+        10000,
+        10000,
+        120,
+        1,
+        1
+      ]
+    }
+  ],
+  "wap_weapons": [
+    {
+      "id": 5000,
+      "sub_category": 500,
+      "name_jp": "【デバッグ用】弾が多いマシンガン（旧必殺）",
+      "model_or_icon_id": 52051,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2100,
+      "dmg_body": 360,
+      "dmg_armor": 450,
+      "shield_hp": null,
+      "ammo": 9999,
+      "range": 300,
+      "fire_interval": 0.1,
+      "voice_tag": null,
+      "is_enemy": false,
+      "is_debug_or_deprecated": true
+    },
+    {
+      "id": 5001,
+      "sub_category": 502,
+      "name_jp": "【デバッグ用】5000ダメージ単発銃",
+      "model_or_icon_id": 52401,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 1,
+      "dmg_body": 5000,
+      "dmg_armor": 5000,
+      "shield_hp": null,
+      "ammo": 9999,
+      "range": 100,
+      "fire_interval": 0.5,
+      "voice_tag": null,
+      "is_enemy": false,
+      "is_debug_or_deprecated": true
+    },
+    {
+      "id": 5010,
+      "sub_category": 501,
+      "name_jp": "ヴァンツァーマシンガン",
+      "model_or_icon_id": 52051,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2100,
+      "dmg_body": 360,
+      "dmg_armor": 450,
+      "shield_hp": null,
+      "ammo": 600,
+      "range": 200,
+      "fire_interval": 0.1,
+      "voice_tag": "BattleVoiceWithText_weapon_machinegun",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5011,
+      "sub_category": 501,
+      "name_jp": "【敵】ヴァンツァーマシンガン敵用",
+      "model_or_icon_id": 52051,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2102,
+      "dmg_body": 360,
+      "dmg_armor": 450,
+      "shield_hp": null,
+      "ammo": 255,
+      "range": 200,
+      "fire_interval": 0.12,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5018,
+      "sub_category": 501,
+      "name_jp": "【デバッグ用】WAPマシンガン弾多い",
+      "model_or_icon_id": 52051,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2100,
+      "dmg_body": 300,
+      "dmg_armor": 450,
+      "shield_hp": null,
+      "ammo": 999,
+      "range": 200,
+      "fire_interval": 0.1,
+      "voice_tag": null,
+      "is_enemy": false,
+      "is_debug_or_deprecated": true
+    },
+    {
+      "id": 5020,
+      "sub_category": 502,
+      "name_jp": "ヴァンツァーショットガン",
+      "model_or_icon_id": 52401,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2110,
+      "dmg_body": 500,
+      "dmg_armor": 600,
+      "shield_hp": null,
+      "ammo": 30,
+      "range": 200,
+      "fire_interval": 1.5,
+      "voice_tag": "BattleVoiceWithText_weapon_shotgun",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5021,
+      "sub_category": 502,
+      "name_jp": "【敵】ヴァンツァーショットガン敵用",
+      "model_or_icon_id": 52401,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2112,
+      "dmg_body": 500,
+      "dmg_armor": 600,
+      "shield_hp": null,
+      "ammo": 255,
+      "range": 150,
+      "fire_interval": 1.8,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5029,
+      "sub_category": 502,
+      "name_jp": "【デバッグ用】ヴァンツァーショットガン弾多い",
+      "model_or_icon_id": 52401,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2110,
+      "dmg_body": 1000,
+      "dmg_armor": 1000,
+      "shield_hp": null,
+      "ammo": 999,
+      "range": 100,
+      "fire_interval": 1.0,
+      "voice_tag": null,
+      "is_enemy": false,
+      "is_debug_or_deprecated": true
+    },
+    {
+      "id": 5030,
+      "sub_category": 501,
+      "name_jp": "ヴァンツァーライフル",
+      "model_or_icon_id": 52101,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2120,
+      "dmg_body": 1350,
+      "dmg_armor": 1650,
+      "shield_hp": null,
+      "ammo": 180,
+      "range": 250,
+      "fire_interval": 0.3,
+      "voice_tag": "BattleVoiceWithText_weapon_rifle",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5031,
+      "sub_category": 501,
+      "name_jp": "【敵】ヴァンツァーライフル敵用",
+      "model_or_icon_id": 52101,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2122,
+      "dmg_body": 1350,
+      "dmg_armor": 1650,
+      "shield_hp": null,
+      "ammo": 255,
+      "range": 200,
+      "fire_interval": 0.4,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5032,
+      "sub_category": 501,
+      "name_jp": "ヴァンツァーライフル【壊れたジラーニ用】",
+      "model_or_icon_id": 52101,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2120,
+      "dmg_body": 1500,
+      "dmg_armor": 1650,
+      "shield_hp": null,
+      "ammo": 800,
+      "range": 300,
+      "fire_interval": 0.3,
+      "voice_tag": "BattleVoiceWithText_weapon_rifle",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5036,
+      "sub_category": 501,
+      "name_jp": "【旧パラメータ】ヴァンツァーライフル",
+      "model_or_icon_id": 52101,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2120,
+      "dmg_body": 1500,
+      "dmg_armor": 1800,
+      "shield_hp": null,
+      "ammo": 60,
+      "range": 300,
+      "fire_interval": 0.5,
+      "voice_tag": null,
+      "is_enemy": false,
+      "is_debug_or_deprecated": true
+    },
+    {
+      "id": 5037,
+      "sub_category": 501,
+      "name_jp": "【旧パラメータ】【敵】ヴァンツァーライフル敵用",
+      "model_or_icon_id": 52051,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2122,
+      "dmg_body": 1500,
+      "dmg_armor": 1800,
+      "shield_hp": null,
+      "ammo": 255,
+      "range": 300,
+      "fire_interval": 0.5,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": true
+    },
+    {
+      "id": 5038,
+      "sub_category": 501,
+      "name_jp": "【デバッグ用】WAP弾多いうえに拡散しないライフル",
+      "model_or_icon_id": 52101,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2120,
+      "dmg_body": 1,
+      "dmg_armor": 1,
+      "shield_hp": null,
+      "ammo": 999,
+      "range": 300,
+      "fire_interval": 0.3,
+      "voice_tag": null,
+      "is_enemy": false,
+      "is_debug_or_deprecated": true
+    },
+    {
+      "id": 5039,
+      "sub_category": 501,
+      "name_jp": "【デバッグ用】ヴァンツァーライフル弾多い",
+      "model_or_icon_id": 52101,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2120,
+      "dmg_body": 750,
+      "dmg_armor": 1000,
+      "shield_hp": null,
+      "ammo": 999,
+      "range": 300,
+      "fire_interval": 0.3,
+      "voice_tag": null,
+      "is_enemy": false,
+      "is_debug_or_deprecated": true
+    },
+    {
+      "id": 5100,
+      "sub_category": 503,
+      "name_jp": "ヴァンツァーミサイル左用",
+      "model_or_icon_id": 52071,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2200,
+      "dmg_body": 1200,
+      "dmg_armor": 1500,
+      "shield_hp": null,
+      "ammo": 30,
+      "range": 350,
+      "fire_interval": 1.0,
+      "voice_tag": "BattleVoiceWithText_weapon_missile",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5101,
+      "sub_category": 503,
+      "name_jp": "ヴァンツァーミサイル右用",
+      "model_or_icon_id": 52071,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2200,
+      "dmg_body": 1200,
+      "dmg_armor": 1500,
+      "shield_hp": null,
+      "ammo": 30,
+      "range": 350,
+      "fire_interval": 1.0,
+      "voice_tag": "BattleVoiceWithText_weapon_missile",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5102,
+      "sub_category": 503,
+      "name_jp": "【敵】ヴァンツァーミサイル左用",
+      "model_or_icon_id": 52071,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2201,
+      "dmg_body": 1000,
+      "dmg_armor": 1200,
+      "shield_hp": null,
+      "ammo": 24,
+      "range": 300,
+      "fire_interval": 1.0,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5103,
+      "sub_category": 503,
+      "name_jp": "【敵】ヴァンツァーミサイル右用",
+      "model_or_icon_id": 52071,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2201,
+      "dmg_body": 1000,
+      "dmg_armor": 1200,
+      "shield_hp": null,
+      "ammo": 24,
+      "range": 300,
+      "fire_interval": 1.0,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5104,
+      "sub_category": 503,
+      "name_jp": "ヴァンツァーミサイル左用【壊れたジラーニ用】",
+      "model_or_icon_id": 52071,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2200,
+      "dmg_body": 1200,
+      "dmg_armor": 1500,
+      "shield_hp": null,
+      "ammo": 30,
+      "range": 150,
+      "fire_interval": 1.0,
+      "voice_tag": "BattleVoiceWithText_weapon_missile",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5105,
+      "sub_category": 503,
+      "name_jp": "【敵】ヴァンツァーミサイル左弾多い",
+      "model_or_icon_id": 52071,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2201,
+      "dmg_body": 900,
+      "dmg_armor": 900,
+      "shield_hp": null,
+      "ammo": 100,
+      "range": 150,
+      "fire_interval": 1.0,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5106,
+      "sub_category": 503,
+      "name_jp": "【敵】ヴァンツァーミサイル右弾多い",
+      "model_or_icon_id": 52071,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2201,
+      "dmg_body": 900,
+      "dmg_armor": 900,
+      "shield_hp": null,
+      "ammo": 100,
+      "range": 150,
+      "fire_interval": 1.0,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5200,
+      "sub_category": 504,
+      "name_jp": "ヴァンツァーレールガン",
+      "model_or_icon_id": 52301,
+      "slot_code": 502,
+      "slot_hint": "Shoulder (Heavy/Rail/Gatling/GL)",
+      "bullet_id": 2300,
+      "dmg_body": 20000,
+      "dmg_armor": 20000,
+      "shield_hp": null,
+      "ammo": 8,
+      "range": 1000,
+      "fire_interval": 1.0,
+      "voice_tag": "BattleVoiceWithText_weapon_railgun",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5210,
+      "sub_category": 505,
+      "name_jp": "ヴァンツァーガトリングガン左用",
+      "model_or_icon_id": 52021,
+      "slot_code": 502,
+      "slot_hint": "Shoulder (Heavy/Rail/Gatling/GL)",
+      "bullet_id": 2140,
+      "dmg_body": 450,
+      "dmg_armor": 450,
+      "shield_hp": null,
+      "ammo": 250,
+      "range": 250,
+      "fire_interval": 0.05,
+      "voice_tag": "BattleVoiceWithText_weapon_gatling",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5211,
+      "sub_category": 505,
+      "name_jp": "ヴァンツァーガトリングガン右用",
+      "model_or_icon_id": 52021,
+      "slot_code": 502,
+      "slot_hint": "Shoulder (Heavy/Rail/Gatling/GL)",
+      "bullet_id": 2140,
+      "dmg_body": 450,
+      "dmg_armor": 450,
+      "shield_hp": null,
+      "ammo": 250,
+      "range": 250,
+      "fire_interval": 0.05,
+      "voice_tag": "BattleVoiceWithText_weapon_gatling",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5212,
+      "sub_category": 505,
+      "name_jp": "【敵】ヴァンツァーガトリングガン左用",
+      "model_or_icon_id": 52021,
+      "slot_code": 502,
+      "slot_hint": "Shoulder (Heavy/Rail/Gatling/GL)",
+      "bullet_id": 2142,
+      "dmg_body": 450,
+      "dmg_armor": 450,
+      "shield_hp": null,
+      "ammo": 255,
+      "range": 250,
+      "fire_interval": 0.05,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5213,
+      "sub_category": 505,
+      "name_jp": "【敵】ヴァンツァーガトリングガン右用",
+      "model_or_icon_id": 52021,
+      "slot_code": 502,
+      "slot_hint": "Shoulder (Heavy/Rail/Gatling/GL)",
+      "bullet_id": 2142,
+      "dmg_body": 450,
+      "dmg_armor": 450,
+      "shield_hp": null,
+      "ammo": 255,
+      "range": 250,
+      "fire_interval": 0.05,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5220,
+      "sub_category": 506,
+      "name_jp": "ヴァンツァーロケット左用",
+      "model_or_icon_id": 52201,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2210,
+      "dmg_body": 1200,
+      "dmg_armor": 1200,
+      "shield_hp": null,
+      "ammo": 54,
+      "range": 200,
+      "fire_interval": 0.15,
+      "voice_tag": "BattleVoiceWithText_weapon_rocket",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5221,
+      "sub_category": 506,
+      "name_jp": "ヴァンツァーロケット右用",
+      "model_or_icon_id": 52201,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2210,
+      "dmg_body": 1200,
+      "dmg_armor": 1200,
+      "shield_hp": null,
+      "ammo": 54,
+      "range": 200,
+      "fire_interval": 0.15,
+      "voice_tag": "BattleVoiceWithText_weapon_rocket",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5222,
+      "sub_category": 506,
+      "name_jp": "【敵】ヴァンツァーロケット左用",
+      "model_or_icon_id": 52201,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2211,
+      "dmg_body": 1200,
+      "dmg_armor": 1200,
+      "shield_hp": null,
+      "ammo": 48,
+      "range": 100,
+      "fire_interval": 0.15,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5223,
+      "sub_category": 506,
+      "name_jp": "【敵】ヴァンツァーロケット右用",
+      "model_or_icon_id": 52201,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2211,
+      "dmg_body": 1200,
+      "dmg_armor": 1200,
+      "shield_hp": null,
+      "ammo": 48,
+      "range": 100,
+      "fire_interval": 0.15,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5224,
+      "sub_category": 506,
+      "name_jp": "【敵】ヴァンツァーロケット左弾多い",
+      "model_or_icon_id": 52201,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2211,
+      "dmg_body": 1200,
+      "dmg_armor": 1200,
+      "shield_hp": null,
+      "ammo": 255,
+      "range": 100,
+      "fire_interval": 0.15,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5225,
+      "sub_category": 506,
+      "name_jp": "【敵】ヴァンツァーロケット右弾多い",
+      "model_or_icon_id": 52201,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2211,
+      "dmg_body": 1200,
+      "dmg_armor": 1200,
+      "shield_hp": null,
+      "ammo": 255,
+      "range": 100,
+      "fire_interval": 0.15,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5226,
+      "sub_category": 506,
+      "name_jp": "【テスト】ヴァンツァーロケット右用",
+      "model_or_icon_id": 52201,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2212,
+      "dmg_body": 1200,
+      "dmg_armor": 1200,
+      "shield_hp": null,
+      "ammo": 36,
+      "range": 100,
+      "fire_interval": 0.15,
+      "voice_tag": null,
+      "is_enemy": false,
+      "is_debug_or_deprecated": true
+    },
+    {
+      "id": 5230,
+      "sub_category": 507,
+      "name_jp": "ヴァンツァーグレネードランチャー左用",
+      "model_or_icon_id": 52031,
+      "slot_code": 502,
+      "slot_hint": "Shoulder (Heavy/Rail/Gatling/GL)",
+      "bullet_id": 2400,
+      "dmg_body": 4000,
+      "dmg_armor": 4000,
+      "shield_hp": null,
+      "ammo": 24,
+      "range": 150,
+      "fire_interval": 1.0,
+      "voice_tag": "BattleVoiceWithText_weapon_grenade",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5231,
+      "sub_category": 507,
+      "name_jp": "ヴァンツァーグレネードランチャー右用",
+      "model_or_icon_id": 52031,
+      "slot_code": 502,
+      "slot_hint": "Shoulder (Heavy/Rail/Gatling/GL)",
+      "bullet_id": 2400,
+      "dmg_body": 4000,
+      "dmg_armor": 4000,
+      "shield_hp": null,
+      "ammo": 24,
+      "range": 150,
+      "fire_interval": 1.0,
+      "voice_tag": "BattleVoiceWithText_weapon_grenade",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5232,
+      "sub_category": 507,
+      "name_jp": "【敵】ヴァンツァーグレネードランチャー左用",
+      "model_or_icon_id": 52031,
+      "slot_code": 502,
+      "slot_hint": "Shoulder (Heavy/Rail/Gatling/GL)",
+      "bullet_id": 2400,
+      "dmg_body": 4000,
+      "dmg_armor": 4000,
+      "shield_hp": null,
+      "ammo": 24,
+      "range": 100,
+      "fire_interval": 1.0,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5233,
+      "sub_category": 507,
+      "name_jp": "【敵】ヴァンツァーグレネードランチャー右用",
+      "model_or_icon_id": 52031,
+      "slot_code": 502,
+      "slot_hint": "Shoulder (Heavy/Rail/Gatling/GL)",
+      "bullet_id": 2400,
+      "dmg_body": 4000,
+      "dmg_armor": 4000,
+      "shield_hp": null,
+      "ammo": 24,
+      "range": 100,
+      "fire_interval": 1.0,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5240,
+      "sub_category": 507,
+      "name_jp": "【試作】ヴァンツァーEMPグレネードランチャー左用",
+      "model_or_icon_id": 52031,
+      "slot_code": 502,
+      "slot_hint": "Shoulder (Heavy/Rail/Gatling/GL)",
+      "bullet_id": 2410,
+      "dmg_body": 1500,
+      "dmg_armor": 1500,
+      "shield_hp": null,
+      "ammo": 5,
+      "range": 100,
+      "fire_interval": 1.0,
+      "voice_tag": null,
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5241,
+      "sub_category": 507,
+      "name_jp": "【試作】ヴァンツァーEMPグレネードランチャー右用",
+      "model_or_icon_id": 52031,
+      "slot_code": 502,
+      "slot_hint": "Shoulder (Heavy/Rail/Gatling/GL)",
+      "bullet_id": 2410,
+      "dmg_body": 1500,
+      "dmg_armor": 1500,
+      "shield_hp": null,
+      "ammo": 5,
+      "range": 100,
+      "fire_interval": 1.0,
+      "voice_tag": null,
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5300,
+      "sub_category": 530,
+      "name_jp": "ヴァンツァーシールド",
+      "model_or_icon_id": 52001,
+      "slot_code": 503,
+      "slot_hint": "Shield (Arm/Shoulder)",
+      "bullet_id": null,
+      "dmg_body": 2000,
+      "dmg_armor": 2000,
+      "shield_hp": 10000,
+      "ammo": 1,
+      "range": null,
+      "fire_interval": 0.0,
+      "voice_tag": "BattleVoiceWithText_weapon_shieldS",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5301,
+      "sub_category": 530,
+      "name_jp": "【敵】ヴァンツァーシールド",
+      "model_or_icon_id": 52001,
+      "slot_code": 503,
+      "slot_hint": "Shield (Arm/Shoulder)",
+      "bullet_id": null,
+      "dmg_body": 2000,
+      "dmg_armor": 2000,
+      "shield_hp": 10000,
+      "ammo": 1,
+      "range": null,
+      "fire_interval": 0.0,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5310,
+      "sub_category": 530,
+      "name_jp": "ヴァンツァー左肩シールド",
+      "model_or_icon_id": 52002,
+      "slot_code": 503,
+      "slot_hint": "Shield (Arm/Shoulder)",
+      "bullet_id": null,
+      "dmg_body": 0,
+      "dmg_armor": null,
+      "shield_hp": 30000,
+      "ammo": 1,
+      "range": null,
+      "fire_interval": 0.0,
+      "voice_tag": "BattleVoiceWithText_weapon_shieldL",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5311,
+      "sub_category": 530,
+      "name_jp": "ヴァンツァー右肩シールド",
+      "model_or_icon_id": 52002,
+      "slot_code": 503,
+      "slot_hint": "Shield (Arm/Shoulder)",
+      "bullet_id": null,
+      "dmg_body": 0,
+      "dmg_armor": null,
+      "shield_hp": 30000,
+      "ammo": 1,
+      "range": null,
+      "fire_interval": 0.0,
+      "voice_tag": "BattleVoiceWithText_weapon_shieldL",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5400,
+      "sub_category": 550,
+      "name_jp": "ヴァンツァーナックル",
+      "model_or_icon_id": 52041,
+      "slot_code": 504,
+      "slot_hint": "Arm (Melee)",
+      "bullet_id": null,
+      "dmg_body": 2000,
+      "dmg_armor": 2000,
+      "shield_hp": null,
+      "ammo": 1,
+      "range": null,
+      "fire_interval": 0.0,
+      "voice_tag": null,
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5410,
+      "sub_category": 551,
+      "name_jp": "ヴァンツァーパイルバンカー",
+      "model_or_icon_id": 52081,
+      "slot_code": 504,
+      "slot_hint": "Arm (Melee)",
+      "bullet_id": null,
+      "dmg_body": 12000,
+      "dmg_armor": 12000,
+      "shield_hp": null,
+      "ammo": 6,
+      "range": null,
+      "fire_interval": 0.0,
+      "voice_tag": "BattleVoiceWithText_weapon_pilebunker",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5411,
+      "sub_category": 551,
+      "name_jp": "【敵】ヴァンツァーパイルバンカー",
+      "model_or_icon_id": 52081,
+      "slot_code": 504,
+      "slot_hint": "Arm (Melee)",
+      "bullet_id": null,
+      "dmg_body": 12000,
+      "dmg_armor": 12000,
+      "shield_hp": null,
+      "ammo": 999,
+      "range": null,
+      "fire_interval": 0.0,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5419,
+      "sub_category": 551,
+      "name_jp": "【デバッグ用】ヴァンツァーパイルバンカー弾多い",
+      "model_or_icon_id": 52081,
+      "slot_code": 504,
+      "slot_hint": "Arm (Melee)",
+      "bullet_id": null,
+      "dmg_body": 3000,
+      "dmg_armor": 3000,
+      "shield_hp": null,
+      "ammo": 999,
+      "range": null,
+      "fire_interval": 0.0,
+      "voice_tag": null,
+      "is_enemy": false,
+      "is_debug_or_deprecated": true
+    },
+    {
+      "id": 5420,
+      "sub_category": 552,
+      "name_jp": "ヴァンツァーロッド",
+      "model_or_icon_id": 52091,
+      "slot_code": 504,
+      "slot_hint": "Arm (Melee)",
+      "bullet_id": null,
+      "dmg_body": 8000,
+      "dmg_armor": 8000,
+      "shield_hp": null,
+      "ammo": 30,
+      "range": null,
+      "fire_interval": 0.0,
+      "voice_tag": "BattleVoiceWithText_weapon_rod",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5421,
+      "sub_category": 552,
+      "name_jp": "【敵】ヴァンツァーロッド",
+      "model_or_icon_id": 52091,
+      "slot_code": 504,
+      "slot_hint": "Arm (Melee)",
+      "bullet_id": null,
+      "dmg_body": 8000,
+      "dmg_armor": 8000,
+      "shield_hp": null,
+      "ammo": 999,
+      "range": null,
+      "fire_interval": 0.0,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5500,
+      "sub_category": 600,
+      "name_jp": "ヴァンツァー大型ライフル",
+      "model_or_icon_id": 52501,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2130,
+      "dmg_body": 6000,
+      "dmg_armor": 20000,
+      "shield_hp": null,
+      "ammo": 10,
+      "range": 1000,
+      "fire_interval": 1.5,
+      "voice_tag": "BattleVoiceWithText_weapon_bigRifle",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5501,
+      "sub_category": 600,
+      "name_jp": "【敵】ヴァンツァー大型ライフル",
+      "model_or_icon_id": 52501,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2132,
+      "dmg_body": 6000,
+      "dmg_armor": 6000,
+      "shield_hp": null,
+      "ammo": 99,
+      "range": 1000,
+      "fire_interval": 1.5,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5510,
+      "sub_category": 601,
+      "name_jp": "ヴァンツァーバズーカ",
+      "model_or_icon_id": 52011,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2220,
+      "dmg_body": 5000,
+      "dmg_armor": 7000,
+      "shield_hp": null,
+      "ammo": 15,
+      "range": 300,
+      "fire_interval": 0.5,
+      "voice_tag": "BattleVoiceWithText_weapon_bazooka",
+      "is_enemy": false,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 5511,
+      "sub_category": 601,
+      "name_jp": "【敵】ヴァンツァーバズーカ",
+      "model_or_icon_id": 52011,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2221,
+      "dmg_body": 5000,
+      "dmg_armor": 7000,
+      "shield_hp": null,
+      "ammo": 12,
+      "range": 300,
+      "fire_interval": 0.5,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 6000,
+      "sub_category": 500,
+      "name_jp": "【廃止】敵ヴァンツァー専用ライフル",
+      "model_or_icon_id": 52052,
+      "slot_code": 600,
+      "slot_hint": "Deprecated Enemy",
+      "bullet_id": 2102,
+      "dmg_body": 500,
+      "dmg_armor": 500,
+      "shield_hp": null,
+      "ammo": 999,
+      "range": 100,
+      "fire_interval": 0.2,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": true
+    },
+    {
+      "id": 6100,
+      "sub_category": 503,
+      "name_jp": "【廃止】敵ヴァンツァーミサイル(左)",
+      "model_or_icon_id": 52072,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2200,
+      "dmg_body": 300,
+      "dmg_armor": 300,
+      "shield_hp": null,
+      "ammo": 45,
+      "range": 100,
+      "fire_interval": 1.0,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": true
+    },
+    {
+      "id": 6101,
+      "sub_category": 503,
+      "name_jp": "旧敵ヴァンツァーミサイル",
+      "model_or_icon_id": 52072,
+      "slot_code": 501,
+      "slot_hint": "Shoulder (Missile/Rocket)",
+      "bullet_id": 2200,
+      "dmg_body": 300,
+      "dmg_armor": 300,
+      "shield_hp": null,
+      "ammo": 45,
+      "range": 100,
+      "fire_interval": 1.0,
+      "voice_tag": null,
+      "is_enemy": true,
+      "is_debug_or_deprecated": false
+    },
+    {
+      "id": 6200,
+      "sub_category": 600,
+      "name_jp": "【テスト用】両手武器テスト",
+      "model_or_icon_id": 52051,
+      "slot_code": 500,
+      "slot_hint": "Arm (Gun)",
+      "bullet_id": 2100,
+      "dmg_body": 80,
+      "dmg_armor": 80,
+      "shield_hp": null,
+      "ammo": 500,
+      "range": null,
+      "fire_interval": 0.3,
+      "voice_tag": null,
+      "is_enemy": false,
+      "is_debug_or_deprecated": true
+    }
+  ],
+  "chapters": [
+    {
+      "chapter_id": 10,
+      "is_story": true,
+      "name_jp": "チャプター1",
+      "title_en": "Left Alive",
+      "location_en": "East Novo Slava Residential Area: Plaza of Prayer",
+      "protagonist": "Mikhail (chr002)",
+      "hashes": {
+        "playerWapPlacementData": "0x7ea67151",
+        "enemyPlacementData": "0x5e445dfe",
+        "defaultPlacementData": "0xb9e96929",
+        "missionAsset": "0x5d3fc6da",
+        "missionUnit": "0xdf5c6b76",
+        "missionSound": "0xdd9c46f3"
+      },
+      "player_waps": [
+        {
+          "wap_id": 0,
+          "preset": "playerWAP_Broken",
+          "group_id": 0,
+          "weapons": [
+            5010,
+            255,
+            5221,
+            5100
+          ]
+        }
+      ],
+      "enemy_summary": {
+        "ene_normal": 82,
+        "tank01": 11,
+        "heli02": 6,
+        "enemyWAP_G": 6,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 22,
+      "preloaded_wap_sounds": [
+        "wap003"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 20,
+      "is_story": true,
+      "name_jp": "チャプター2",
+      "title_en": "Disturbing Elements",
+      "location_en": "Slum District: South Gate",
+      "protagonist": "Olga (chr003)",
+      "hashes": {
+        "playerWapPlacementData": "0xff69d573",
+        "enemyPlacementData": "0x13b7f9f0",
+        "defaultPlacementData": "0x11259493",
+        "missionAsset": "0x5d3fc6ff",
+        "missionUnit": "0xdf5c6b9b",
+        "missionSound": "0xdd9c4718"
+      },
+      "player_waps": [],
+      "enemy_summary": {},
+      "wap_unit_preload_count": 0,
+      "preloaded_wap_sounds": [
+        "wap003"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 21,
+      "is_story": true,
+      "name_jp": "チャプター2_2",
+      "title_en": "Disturbing Elements",
+      "location_en": "Slum District: South Gate",
+      "protagonist": "Olga (chr003)",
+      "hashes": {
+        "playerWapPlacementData": "0x9b1c166d",
+        "enemyPlacementData": "0x4222e27a",
+        "defaultPlacementData": "0x4adb1935",
+        "missionAsset": "0x5d3fc700",
+        "missionUnit": "0xdf5c6b9c",
+        "missionSound": "0xdd9c4719"
+      },
+      "player_waps": [],
+      "enemy_summary": {
+        "ene_normal": 168,
+        "drone": 26,
+        "enemyWAP_G": 8,
+        "heli02": 5,
+        "ene_elite": 4,
+        "ene_leader": 3,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 24,
+      "preloaded_wap_sounds": [
+        "wap003"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 30,
+      "is_story": true,
+      "name_jp": "チャプター3",
+      "title_en": "Aimless",
+      "location_en": "East Novo Slava Residential Area: Greater Mark Highway",
+      "protagonist": "Mikhail (chr002)",
+      "hashes": {
+        "playerWapPlacementData": "0x802d3995",
+        "enemyPlacementData": "0xc92b95e2",
+        "defaultPlacementData": "0x6861bffd",
+        "missionAsset": "0x5d3fc724",
+        "missionUnit": "0xdf5c6bc0",
+        "missionSound": "0xdd9c473d"
+      },
+      "player_waps": [
+        {
+          "wap_id": 0,
+          "preset": "playerWAP_G",
+          "group_id": 0,
+          "weapons": [
+            5010,
+            5010,
+            5101,
+            5230
+          ]
+        },
+        {
+          "wap_id": 1,
+          "preset": "playerWAP_Broken",
+          "group_id": 0,
+          "weapons": [
+            5032,
+            255,
+            255,
+            5104
+          ]
+        }
+      ],
+      "enemy_summary": {
+        "ene_normal": 139,
+        "drone001": 11,
+        "ene_leader": 5,
+        "tank01": 4,
+        "enemyWAP_G": 4,
+        "ene_elite": 4,
+        "heli02": 1,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 25,
+      "preloaded_wap_sounds": [
+        "wap002",
+        "wap003"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 40,
+      "is_story": true,
+      "name_jp": "チャプター4",
+      "title_en": "Converging Paths",
+      "location_en": "Novo Slava City: Repkin East Bank",
+      "protagonist": "Olga (chr003)",
+      "hashes": {
+        "playerWapPlacementData": "0x00f09db7",
+        "enemyPlacementData": "0x7e9f31d4",
+        "defaultPlacementData": "0xbf9deb67",
+        "missionAsset": "0x5d3fc749",
+        "missionUnit": "0xdf5c6be5",
+        "missionSound": "0xdd9c4762"
+      },
+      "player_waps": [],
+      "enemy_summary": {
+        "ene_normal": 166,
+        "ene_elite": 15,
+        "ene_leader": 8,
+        "tank01": 6,
+        "enemyWAP_G": 5,
+        "drone001": 4,
+        "ene_engineer": 3,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 15,
+      "preloaded_wap_sounds": [
+        "wap003"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 50,
+      "is_story": true,
+      "name_jp": "チャプター5",
+      "title_en": "Man of Memory",
+      "location_en": "Novo Slava City: Varenye Street",
+      "protagonist": "Leonid (chr001)",
+      "hashes": {
+        "playerWapPlacementData": "0x81b401d9",
+        "enemyPlacementData": "0x3412cdc6",
+        "defaultPlacementData": "0x16da16d1",
+        "missionAsset": "0x5d3fc76e",
+        "missionUnit": "0xdf5c6c0a",
+        "missionSound": "0xdd9c4787"
+      },
+      "player_waps": [],
+      "enemy_summary": {
+        "ene_normal": 177,
+        "drone001": 24,
+        "heli01": 20,
+        "ene_elite": 16,
+        "ene_leader": 14,
+        "tank01": 2,
+        "ene_engineer": 1,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 2,
+      "preloaded_wap_sounds": [
+        "wap003"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 60,
+      "is_story": true,
+      "name_jp": "チャプター6",
+      "title_en": "A Deal's a Deal",
+      "location_en": "Novo Slava City: Behind the Office Building",
+      "protagonist": "Mikhail (chr002)",
+      "hashes": {
+        "playerWapPlacementData": "0x027765fb",
+        "enemyPlacementData": "0xe98669b8",
+        "defaultPlacementData": "0x6e16423b",
+        "missionAsset": "0x5d3fc793",
+        "missionUnit": "0xdf5c6c2f",
+        "missionSound": "0xdd9c47ac"
+      },
+      "player_waps": [
+        {
+          "wap_id": 0,
+          "preset": "playerWAP_G",
+          "group_id": 0,
+          "weapons": [
+            5020,
+            5020,
+            5221,
+            5220
+          ]
+        }
+      ],
+      "enemy_summary": {
+        "ene_normal": 227,
+        "ene_elite": 15,
+        "drone": 13,
+        "ene_leader": 11,
+        "tank01": 7,
+        "heli02": 5,
+        "ene_engineer": 4,
+        "enemyWAP_G": 4,
+        "enemyWAP_B": 3,
+        "enemyWAP": 2,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 33,
+      "preloaded_wap_sounds": [
+        "wap002",
+        "wap003"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 70,
+      "is_story": true,
+      "name_jp": "チャプター7",
+      "title_en": "Twisted Hopes",
+      "location_en": "Alova Harbor: Harbor Administration Bureau",
+      "protagonist": "Olga (chr003)",
+      "hashes": {
+        "playerWapPlacementData": "0x833aca1d",
+        "enemyPlacementData": "0x9efa05aa",
+        "defaultPlacementData": "0xc5526da5",
+        "missionAsset": "0x5d3fc7b8",
+        "missionUnit": "0xdf5c6c54",
+        "missionSound": "0xdd9c47d1"
+      },
+      "player_waps": [
+        {
+          "wap_id": 0,
+          "preset": "playerWAP_B",
+          "group_id": 0,
+          "weapons": [
+            5010,
+            5010,
+            5101,
+            5220
+          ]
+        }
+      ],
+      "enemy_summary": {
+        "ene_normal": 109,
+        "ene_leader": 17,
+        "ene_elite": 12,
+        "enemyWAP_G": 9,
+        "ene_engineer": 4,
+        "drone": 4,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 30,
+      "preloaded_wap_sounds": [
+        "wap002",
+        "wap003"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 80,
+      "is_story": true,
+      "name_jp": "チャプター8",
+      "title_en": "Dangerous Waters",
+      "location_en": "Slum District: Area D-12",
+      "protagonist": "Mikhail (chr002)",
+      "hashes": {
+        "playerWapPlacementData": "0x03fe2e3f",
+        "enemyPlacementData": "0x546da19c",
+        "defaultPlacementData": "0x1c8e990f",
+        "missionAsset": "0x5d3fc7dd",
+        "missionUnit": "0xdf5c6c79",
+        "missionSound": "0xdd9c47f6"
+      },
+      "player_waps": [
+        {
+          "wap_id": 0,
+          "preset": "playerOldWAP",
+          "group_id": 0,
+          "weapons": [
+            5030,
+            5030,
+            5211,
+            5230
+          ]
+        }
+      ],
+      "enemy_summary": {
+        "ene_normal": 191,
+        "ene_elite": 25,
+        "drone": 13,
+        "ene_leader": 12,
+        "enemyWAP_G": 4,
+        "tank01": 4,
+        "ene_engineer": 3,
+        "heli01": 1,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 38,
+      "preloaded_wap_sounds": [
+        "wap002",
+        "wap003"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 90,
+      "is_story": true,
+      "name_jp": "チャプター9",
+      "title_en": "Farewells",
+      "location_en": "East Novo Slava Residential Area: West Jaana District",
+      "protagonist": "Leonid (chr001)",
+      "hashes": {
+        "playerWapPlacementData": "0x84c19261",
+        "enemyPlacementData": "0x09e13d8e",
+        "defaultPlacementData": "0x73cac479",
+        "missionAsset": "0x5d3fc802",
+        "missionUnit": "0xdf5c6c9e",
+        "missionSound": "0xdd9c481b"
+      },
+      "player_waps": [
+        {
+          "wap_id": 0,
+          "preset": "playerWAP_Broken",
+          "group_id": 0,
+          "weapons": [
+            5032,
+            255,
+            255,
+            5104
+          ]
+        }
+      ],
+      "enemy_summary": {
+        "ene_normal": 51,
+        "ene_elite": 31,
+        "ene_engineer": 16,
+        "drone": 9,
+        "ene_leader": 3,
+        "tank01": 2,
+        "drone003": 2,
+        "npc002": 1,
+        "drone002": 1
+      },
+      "wap_unit_preload_count": 8,
+      "preloaded_wap_sounds": [
+        "wap002",
+        "wap003"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 100,
+      "is_story": true,
+      "name_jp": "チャプター10",
+      "title_en": "The Other Side of Darkness",
+      "location_en": "Alova Harbor: Near Warehouse 3",
+      "protagonist": "Mikhail (chr002)",
+      "hashes": {
+        "playerWapPlacementData": "0x9a208619",
+        "enemyPlacementData": "0xe2864c06",
+        "defaultPlacementData": "0xfe5f8411",
+        "missionAsset": "0x5d3fcc0e",
+        "missionUnit": "0xdf5c70aa",
+        "missionSound": "0xdd9c4c27"
+      },
+      "player_waps": [
+        {
+          "wap_id": 2,
+          "preset": "playerWAP",
+          "group_id": 0,
+          "weapons": [
+            5010,
+            5300,
+            5200,
+            5100
+          ]
+        }
+      ],
+      "enemy_summary": {
+        "ene_normal": 185,
+        "ene_elite": 18,
+        "drone": 10,
+        "enemyWAP_G": 10,
+        "ene_leader": 7,
+        "ene_engineer": 4,
+        "tank01": 4,
+        "heli01": 4,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 47,
+      "preloaded_wap_sounds": [
+        "wap001",
+        "wap002",
+        "wap003"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 110,
+      "is_story": true,
+      "name_jp": "チャプター11",
+      "title_en": "Open Throttle",
+      "location_en": "Alova Harbor: Harbor Residences",
+      "protagonist": "Leonid (chr001)",
+      "hashes": {
+        "playerWapPlacementData": "0x1ae3ea3b",
+        "enemyPlacementData": "0x97f9e7f8",
+        "defaultPlacementData": "0x559baf7b",
+        "missionAsset": "0x5d3fcc33",
+        "missionUnit": "0xdf5c70cf",
+        "missionSound": "0xdd9c4c4c"
+      },
+      "player_waps": [
+        {
+          "wap_id": 0,
+          "preset": "playerWAP",
+          "group_id": 0,
+          "weapons": [
+            5010,
+            5300,
+            5200,
+            5100
+          ]
+        },
+        {
+          "wap_id": 1,
+          "preset": "playerWAP_G",
+          "group_id": 0,
+          "weapons": [
+            5030,
+            5420,
+            5221,
+            5100
+          ]
+        }
+      ],
+      "enemy_summary": {
+        "ene_normal": 121,
+        "ene_elite": 14,
+        "drone": 9,
+        "heli02": 7,
+        "ene_leader": 4,
+        "tank01": 4,
+        "enemyWAP_G": 4,
+        "enemyWAP": 3,
+        "ene_engineer": 2,
+        "heli01": 2,
+        "enemyWAP_B": 1,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 50,
+      "preloaded_wap_sounds": [
+        "wap001",
+        "wap002",
+        "wap003"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 120,
+      "is_story": true,
+      "name_jp": "チャプター12",
+      "title_en": "Serve and Protect",
+      "location_en": "New Town: Side Street",
+      "protagonist": "Olga (chr003)",
+      "hashes": {
+        "playerWapPlacementData": "0x9ba74e5d",
+        "enemyPlacementData": "0x4d6d83ea",
+        "defaultPlacementData": "0xacd7dae5",
+        "missionAsset": "0x5d3fcc58",
+        "missionUnit": "0xdf5c70f4",
+        "missionSound": "0xdd9c4c71"
+      },
+      "player_waps": [
+        {
+          "wap_id": 0,
+          "preset": "playerWAP_G",
+          "group_id": 0,
+          "weapons": [
+            5010,
+            5010,
+            5101,
+            5100
+          ]
+        },
+        {
+          "wap_id": 1,
+          "preset": "playerOldWAP",
+          "group_id": 0,
+          "weapons": [
+            5020,
+            5010,
+            5311,
+            5100
+          ]
+        },
+        {
+          "wap_id": 2,
+          "preset": "playerWAP_B",
+          "group_id": 0,
+          "weapons": [
+            5010,
+            5030,
+            255,
+            5310
+          ]
+        },
+        {
+          "wap_id": 3,
+          "preset": "playerOldWAP",
+          "group_id": 0,
+          "weapons": [
+            5410,
+            5410,
+            255,
+            255
+          ]
+        },
+        {
+          "wap_id": 4,
+          "preset": "playerWAP_B",
+          "group_id": 0,
+          "weapons": [
+            5500,
+            255,
+            255,
+            5230
+          ]
+        }
+      ],
+      "enemy_summary": {
+        "ene_normal": 71,
+        "ene_elite": 20,
+        "ene_leader": 10,
+        "enemyWAP_G": 6,
+        "tank01": 3,
+        "ene_engineer": 2,
+        "enemyWAP": 2,
+        "heli01": 1,
+        "heli02": 1,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 46,
+      "preloaded_wap_sounds": [
+        "wap001",
+        "wap002",
+        "wap003"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 130,
+      "is_story": true,
+      "name_jp": "チャプター13",
+      "title_en": "Bottom of the Ninth",
+      "location_en": "New Town: Main Street",
+      "protagonist": "Mikhail (chr002)",
+      "hashes": {
+        "playerWapPlacementData": "0x1c6ab27f",
+        "enemyPlacementData": "0x02e11fdc",
+        "defaultPlacementData": "0x0414064f",
+        "missionAsset": "0x5d3fcc7d",
+        "missionUnit": "0xdf5c7119",
+        "missionSound": "0xdd9c4c96"
+      },
+      "player_waps": [
+        {
+          "wap_id": 0,
+          "preset": "playerWAP",
+          "group_id": 1000,
+          "weapons": [
+            5010,
+            5300,
+            5200,
+            5100
+          ]
+        },
+        {
+          "wap_id": 1,
+          "preset": "playerOldWAP",
+          "group_id": 0,
+          "weapons": [
+            5030,
+            5030,
+            5211,
+            5100
+          ]
+        },
+        {
+          "wap_id": 3,
+          "preset": "playerOldWAP",
+          "group_id": 0,
+          "weapons": [
+            5010,
+            5010,
+            5221,
+            5310
+          ]
+        },
+        {
+          "wap_id": 4,
+          "preset": "playerWAP_G",
+          "group_id": 0,
+          "weapons": [
+            5510,
+            255,
+            5231,
+            5220
+          ]
+        },
+        {
+          "wap_id": 5,
+          "preset": "playerWAP_G",
+          "group_id": 1,
+          "weapons": [
+            5010,
+            5010,
+            5101,
+            5100
+          ]
+        },
+        {
+          "wap_id": 6,
+          "preset": "playerOldWAP",
+          "group_id": 2,
+          "weapons": [
+            5020,
+            5010,
+            5311,
+            5100
+          ]
+        },
+        {
+          "wap_id": 7,
+          "preset": "playerWAP_B",
+          "group_id": 3,
+          "weapons": [
+            5010,
+            5030,
+            255,
+            5310
+          ]
+        },
+        {
+          "wap_id": 8,
+          "preset": "playerOldWAP",
+          "group_id": 4,
+          "weapons": [
+            5410,
+            5410,
+            255,
+            255
+          ]
+        },
+        {
+          "wap_id": 9,
+          "preset": "playerWAP_B",
+          "group_id": 5,
+          "weapons": [
+            5500,
+            255,
+            255,
+            5230
+          ]
+        }
+      ],
+      "enemy_summary": {
+        "ene_elite": 48,
+        "tank01": 9,
+        "enemyWAP_G": 7,
+        "heli02": 7,
+        "enemyWAP": 4,
+        "enemyWAP_B": 2,
+        "ene_leader": 2,
+        "drone001": 2,
+        "ene_engineer": 2,
+        "bossWAP_R": 1,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 66,
+      "preloaded_wap_sounds": [
+        "wap001",
+        "wap002",
+        "wap003",
+        "wap004"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 140,
+      "is_story": true,
+      "name_jp": "チャプター14",
+      "title_en": "Do or Die",
+      "location_en": "New Town: Dostoevskaya Street",
+      "protagonist": "Leonid (chr001)",
+      "hashes": {
+        "playerWapPlacementData": "0x9d2e16a1",
+        "enemyPlacementData": "0xb854bbce",
+        "defaultPlacementData": "0x5b5031b9",
+        "missionAsset": "0x5d3fcca2",
+        "missionUnit": "0xdf5c713e",
+        "missionSound": "0xdd9c4cbb"
+      },
+      "player_waps": [
+        {
+          "wap_id": 0,
+          "preset": "playerWAP_Broken",
+          "group_id": 0,
+          "weapons": [
+            5010,
+            255,
+            5221,
+            5100
+          ]
+        }
+      ],
+      "enemy_summary": {
+        "ene_normal": 55,
+        "ene_leader": 7,
+        "ene_elite": 7,
+        "tank01": 6,
+        "heli01": 4,
+        "ene_engineer": 3,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 14,
+      "preloaded_wap_sounds": [
+        "wap001",
+        "wap002",
+        "wap003",
+        "wap004"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 141,
+      "is_story": true,
+      "name_jp": "チャプター14_2",
+      "title_en": "Do or Die",
+      "location_en": "New Town: Inside the Trispire",
+      "protagonist": "Leonid (chr001)",
+      "hashes": {
+        "playerWapPlacementData": "0x38e0579b",
+        "enemyPlacementData": "0xe6bfa458",
+        "defaultPlacementData": "0x9505b65b",
+        "missionAsset": "0x5d3fcca3",
+        "missionUnit": "0xdf5c713f",
+        "missionSound": "0xdd9c4cbc"
+      },
+      "player_waps": [],
+      "enemy_summary": {
+        "ene_normal": 9,
+        "npc002": 1,
+        "bossWAP_B": 1,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 2,
+      "preloaded_wap_sounds": [
+        "wap001",
+        "wap002",
+        "wap003",
+        "wap004"
+      ],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 700,
+      "is_story": false,
+      "name_jp": "1月版港湾マップ",
+      "title_en": "A Deal's a Deal",
+      "location_en": "Novo Slava City: Behind the Office Building",
+      "protagonist": "Mikhail (chr002)",
+      "hashes": {
+        "playerWapPlacementData": "0x43915b95",
+        "enemyPlacementData": "0x3cc787e2",
+        "defaultPlacementData": "0xa48d29fd",
+        "missionAsset": null,
+        "missionUnit": null,
+        "missionSound": null
+      },
+      "player_waps": [
+        {
+          "wap_id": 0,
+          "preset": "playerWAP",
+          "group_id": 0,
+          "weapons": [
+            5000,
+            5300,
+            5200,
+            5100
+          ]
+        },
+        {
+          "wap_id": 1,
+          "preset": "playerOldWAP",
+          "group_id": 0,
+          "weapons": [
+            6000,
+            6000,
+            255,
+            6100
+          ]
+        }
+      ],
+      "enemy_summary": {
+        "ene_normal": 72,
+        "drone": 8,
+        "enemyWAP": 8
+      },
+      "wap_unit_preload_count": 0,
+      "preloaded_wap_sounds": [],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 800,
+      "is_story": false,
+      "name_jp": "WAP戦テストレベル",
+      "title_en": "A Deal's a Deal",
+      "location_en": "Novo Slava City: Behind the Office Building",
+      "protagonist": "Mikhail (chr002)",
+      "hashes": {
+        "playerWapPlacementData": "0xdfced47f",
+        "enemyPlacementData": "0x767d11dc",
+        "defaultPlacementData": "0x403f704f",
+        "missionAsset": null,
+        "missionUnit": null,
+        "missionSound": null
+      },
+      "player_waps": [
+        {
+          "wap_id": 0,
+          "preset": "playerOldWAP",
+          "group_id": 0,
+          "weapons": [
+            5010,
+            5010,
+            5211,
+            5100
+          ]
+        }
+      ],
+      "enemy_summary": {
+        "ene_normal": 22,
+        "enemyWAP": 10,
+        "enemyWAP_G": 8,
+        "tank01": 6,
+        "enemyWAP_B": 3,
+        "enemyWAP_W": 2,
+        "heli01": 2,
+        "heli02": 1,
+        "ene_leader": 1,
+        "drone002": 1,
+        "drone003": 1
+      },
+      "wap_unit_preload_count": 0,
+      "preloaded_wap_sounds": [],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 900,
+      "is_story": false,
+      "name_jp": "立てこもり戦テスト",
+      "title_en": "A Deal's a Deal",
+      "location_en": "Novo Slava City: Behind the Office Building",
+      "protagonist": "Mikhail (chr002)",
+      "hashes": {
+        "playerWapPlacementData": "0x7c0c4d69",
+        "enemyPlacementData": "0xb0329bd6",
+        "defaultPlacementData": "0xdbf1b6a1",
+        "missionAsset": null,
+        "missionUnit": null,
+        "missionSound": null
+      },
+      "player_waps": [],
+      "enemy_summary": {
+        "ene_normal": 45,
+        "ene_leader": 39,
+        "ene_engineer": 38,
+        "ene_elite": 21
+      },
+      "wap_unit_preload_count": 0,
+      "preloaded_wap_sounds": [],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 901,
+      "is_story": false,
+      "name_jp": "立てこもり戦テスト2",
+      "title_en": "A Deal's a Deal",
+      "location_en": "Novo Slava City: Behind the Office Building",
+      "protagonist": "Mikhail (chr002)",
+      "hashes": {
+        "playerWapPlacementData": "0x17be8e63",
+        "enemyPlacementData": "0xde9d8460",
+        "defaultPlacementData": "0x15a73b43",
+        "missionAsset": null,
+        "missionUnit": null,
+        "missionSound": null
+      },
+      "player_waps": [],
+      "enemy_summary": {
+        "ene_normal": 51,
+        "ene_engineer": 42,
+        "ene_leader": 36,
+        "ene_elite": 23,
+        "drone003": 2,
+        "npc002": 1,
+        "drone002": 1
+      },
+      "wap_unit_preload_count": 0,
+      "preloaded_wap_sounds": [],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 902,
+      "is_story": false,
+      "name_jp": "キャラクターチェック",
+      "title_en": "A Deal's a Deal",
+      "location_en": "Novo Slava City: Behind the Office Building",
+      "protagonist": "Mikhail (chr002)",
+      "hashes": {
+        "playerWapPlacementData": "0xb370cf5d",
+        "enemyPlacementData": "0x0d086cea",
+        "defaultPlacementData": "0x4f5cbfe5",
+        "missionAsset": null,
+        "missionUnit": null,
+        "missionSound": null
+      },
+      "player_waps": [
+        {
+          "wap_id": 0,
+          "preset": "playerWAP",
+          "group_id": 0,
+          "weapons": [
+            5010,
+            255,
+            255,
+            5100
+          ]
+        }
+      ],
+      "enemy_summary": {},
+      "wap_unit_preload_count": 0,
+      "preloaded_wap_sounds": [],
+      "has_wap_nav": true
+    },
+    {
+      "chapter_id": 910,
+      "is_story": false,
+      "name_jp": "住宅街_散策",
+      "title_en": "Left Alive",
+      "location_en": "East Novo Slava Residential Area: Plaza of Prayer",
+      "protagonist": "Mikhail (chr002)",
+      "hashes": {
+        "playerWapPlacementData": "0xfccfb18b",
+        "enemyPlacementData": "0x65a637c8",
+        "defaultPlacementData": "0x332de20b",
+        "missionAsset": null,
+        "missionUnit": null,
+        "missionSound": null
+      },
+      "player_waps": [],
+      "enemy_summary": {},
+      "wap_unit_preload_count": 0,
+      "preloaded_wap_sounds": [],
+      "has_wap_nav": true
+    }
+  ],
+  "wap_preload_templates": {
+    "missionUnit_wap_weapons_and_ai": [
+      [
+        "asset/actionSequence/equip/pilebunker001",
+        193828942,
+        "asq"
+      ],
+      [
+        "asset/actionSequence/equip/railgun001",
+        193828942,
+        "asq"
+      ],
+      [
+        "asset/aiscript/heli_ch5",
+        -1182194386,
+        "lua"
+      ],
+      [
+        "asset/aiscript/heli_lib",
+        -1182194386,
+        "lua"
+      ],
+      [
+        "asset/aiscript/tank_ch1last",
+        -1182194386,
+        "lua"
+      ],
+      [
+        "asset/aiscript/tank_lib",
+        -1182194386,
+        "lua"
+      ],
+      [
+        "asset/aiscript/wap_boss1",
+        -1182194386,
+        "lua"
+      ],
+      [
+        "asset/aiscript/wap_boss2",
+        -1182194386,
+        "lua"
+      ],
+      [
+        "asset/aiscript/wap_lib",
+        -1182194386,
+        "lua"
+      ],
+      [
+        "asset/collision/equip/wap/bazooka001",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/gatling001_r",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/glauncher001_l",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/glauncher001_r",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/missile001_l",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/missile001_r",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/pilebunker001",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/railgun001",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/rifle001",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/rifle002",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/rifle_heavy001",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/rocket001_l",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/rocket001_r",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/rod001",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/shield_hand001",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/shield_hand001e",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/shield_shoulder_l",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/shield_shoulder_r",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/collision/equip/wap/shotgun001",
+        -2120655819,
+        "coj"
+      ],
+      [
+        "asset/model/equip/wap/bazooka001/bazooka001_l0_header",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/gatling001_r/gatling001_r_l0_header",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/glauncher001_l/glauncher001_l_l0_header",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/glauncher001_r/glauncher001_r_l0_header",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/missile001_l/missile001_l",
+        -1000884098,
+        "mbo_objinfo"
+      ],
+      [
+        "asset/model/equip/wap/missile001_l/missile001_l",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/missile001_r/missile001_r",
+        -1000884098,
+        "mbo_objinfo"
+      ],
+      [
+        "asset/model/equip/wap/missile001_r/missile001_r",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/pilebunker001/pilebunker001_l0_header",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/railgun001/railgun001_l0_header",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/rifle001/rifle001_l0_header",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/rifle002/rifle002_l0_header",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/rifle_heavy001/rifle_heavy001_l0_header",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/rocket001_l/rocket001_l_l0_header",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/rocket001_r/rocket001_r_l0_header",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/rod001/rod001_l0_header",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/shield_hand001/shield_hand001",
+        -1000884098,
+        "mbo_objinfo"
+      ],
+      [
+        "asset/model/equip/wap/shield_hand001/shield_hand001",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/shield_shoulder001_l/shield_shoulder001_l",
+        -1000884098,
+        "mbo_objinfo"
+      ],
+      [
+        "asset/model/equip/wap/shield_shoulder001_l/shield_shoulder001_l",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/shield_shoulder001_r/shield_shoulder001_r",
+        -1000884098,
+        "mbo_objinfo"
+      ],
+      [
+        "asset/model/equip/wap/shield_shoulder001_r/shield_shoulder001_r",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/model/equip/wap/shotgun001/shotgun001_l0_header",
+        -94256681,
+        "mdl"
+      ],
+      [
+        "asset/motion/equip/wap/missile001_l",
+        -652304795,
+        "hlk"
+      ],
+      [
+        "asset/motion/equip/wap/missile001_r",
+        -652304795,
+        "hlk"
+      ],
+      [
+        "asset/motion/equip/wap/pilebunker001",
+        -652304795,
+        "hlk"
+      ],
+      [
+        "asset/motion/equip/wap/railgun001",
+        -652304795,
+        "hlk"
+      ],
+      [
+        "asset/motion/equip/wap/rocket001_l",
+        -652304795,
+        "hlk"
+      ],
+      [
+        "asset/motion/equip/wap/rocket001_r",
+        -652304795,
+        "hlk"
+      ],
+      [
+        "asset/motion/equip/wap/shield_hand001",
+        -652304795,
+        "hlk"
+      ],
+      [
+        "asset/motion/equip/wap/shield_shoulder_l",
+        -652304795,
+        "hlk"
+      ],
+      [
+        "asset/motion/equip/wap/shield_shoulder_r",
+        -652304795,
+        "hlk"
+      ],
+      [
+        "asset/motionControl/equip/wap/missile001_l",
+        -863923791,
+        "mcl"
+      ],
+      [
+        "asset/motionControl/equip/wap/missile001_r",
+        -863923791,
+        "mcl"
+      ],
+      [
+        "asset/motionControl/equip/wap/pilebunker001",
+        -863923791,
+        "mcl"
+      ],
+      [
+        "asset/motionControl/equip/wap/railgun001",
+        -863923791,
+        "mcl"
+      ],
+      [
+        "asset/motionControl/equip/wap/rocket001_l",
+        -863923791,
+        "mcl"
+      ],
+      [
+        "asset/motionControl/equip/wap/rocket001_r",
+        -863923791,
+        "mcl"
+      ],
+      [
+        "asset/motionControl/equip/wap/shield_hand001",
+        -863923791,
+        "mcl"
+      ],
+      [
+        "asset/motionControl/equip/wap/shield_shoulder_l",
+        -863923791,
+        "mcl"
+      ],
+      [
+        "asset/motionControl/equip/wap/shield_shoulder_r",
+        -863923791,
+        "mcl"
+      ]
+    ],
+    "missionSound_wap001": [
+      [
+        "asset/sound/wap001_anim/wap001_anim_1",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_Landing_1",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_arm",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_dash_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_dash_jet_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_dash_jet_loop",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_dash_jet_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_dash_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_dead_explosion",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_down_impact",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_equip_drop",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_footsteps",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_leg",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_missile_fire",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_missile_hit",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_railgun_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_railgun_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_twist",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_upperbody",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_weapon_setup",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_weapon_unlock",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap001_anim/wap001_anim_wep_metalhit_l_npc",
+        -9675979,
+        "sab"
+      ]
+    ],
+    "missionSound_wap002": [
+      [
+        "asset/sound/wap002_anim/wap002_anim_arm",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_dash_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_dash_jet_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_dash_jet_loop",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_dash_jet_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_dash_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_dead_explosion",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_down_impact",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_footsteps",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_leg",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_missile_fire",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_missile_hit",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_railgun_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_railgun_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_twist",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim/wap002_anim_upperbody",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_arm",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_dash_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_dash_jet_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_dash_jet_loop",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_dash_jet_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_dash_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_dead_explosion",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_down_impact",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_footsteps",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_leg",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_missile_fire",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_missile_hit",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_railgun_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_railgun_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_twist",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap002_anim_enemy/wap002_anim_enemy_upperbody",
+        -9675979,
+        "sab"
+      ]
+    ],
+    "missionSound_wap003": [
+      [
+        "asset/sound/wap003_anim/wap003_anim_arm",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_broken_loop",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_broken_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_broken_stop",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_dash_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_dash_jet_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_dash_jet_loop",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_dash_jet_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_dash_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_dead_explosion",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_down_impact",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_footsteps",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_leg",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_missile_fire",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_missile_hit",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_railgun_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_railgun_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_twist",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim/wap003_anim_upperbody",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim_enemy/wap003_anim_enemy_arm",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim_enemy/wap003_anim_enemy_dash_jet_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim_enemy/wap003_anim_enemy_dead_explosion",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim_enemy/wap003_anim_enemy_down_impact",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim_enemy/wap003_anim_enemy_footsteps",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim_enemy/wap003_anim_enemy_twist",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap003_anim_enemy/wap003_anim_enemy_upperbody",
+        -9675979,
+        "sab"
+      ]
+    ],
+    "missionSound_wap004": [
+      [
+        "asset/sound/wap004_anim/wap004_anim_arm",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_dash_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_dash_jet_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_dash_jet_loop",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_dash_jet_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_dash_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_dead_explosion",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_delete",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_down_impact",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_footsteps",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_jet_by",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_jet_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_jet_loop",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_jet_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_leg",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_missile_fire",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_missile_hit",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_railgun_end",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_railgun_start",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_twist",
+        -9675979,
+        "sab"
+      ],
+      [
+        "asset/sound/wap004_anim/wap004_anim_upperbody",
+        -9675979,
+        "sab"
+      ]
+    ]
+  }
+}

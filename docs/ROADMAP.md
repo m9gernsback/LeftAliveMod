@@ -66,14 +66,14 @@ flowchart TB
 
 ## 3. 分阶段实施路线图（Milestones）
 
-### M0：仓库初始化与离线分析工具链（当前阶段）
+### M0：仓库初始化与离线分析工具链（已完成）
 - [x] 游戏目录、引擎、归档、脚本与机甲系统的深度调研（`docs/RESEARCH.md`）
 - [x] 初始化 `E:\GitHub\LeftAliveMod` 仓库、`.gitignore`、文档与架构规划
-- [x] 编写初版 `tools/gdat_tool.py`（检查/解包 `GDAT`）与 `tools/dt2_tool.py`（解析 `dt2`）
-- [ ] 完善 `tools/dt2_tool.py` 的**回写编码（JSON → `dt2`）**与单元测试（确保字节级/逻辑级无损往返）
-- [ ] 编写批量索引脚本：从 `000~004.dat` 梳理出全部 16 张地图对应的 `playerWapPlacementData`、`enemyPlacementData`、初始化脚本与 `equipParam`（完整 5000~6100 机甲武器表）
+- [x] 破解 `GDAT` `h1` 路径哈希算法（`seed=37, mul=37`）并完善 `tools/gdat_tool.py`（检查/哈希/解包/补丁打包）
+- [x] 完善 `tools/dt2_tool.py` 的**无损双向编解码（`dt2 ↔ JSON`）**并编写自动化往返单元测试（通过全部 338 张 `004.dat` 真实表 + 14 张 `playerWapPlacementData` 表校验）
+- [x] 编写批量索引脚本 `tools/catalog_game_data.py`，生成结构化元数据 `data/game_catalog.json` 与参考手册 `docs/DATA_CATALOG.md`（覆盖 58 件机甲武器、全部 16 主线 + 6 测试章节、`missionUnit`/`missionSound` 预加载模板）
 
-**阶段验收标准**：能够离线列出全部可用 Wanzer 预设、全部机甲武器 ID 及其属性、以及所有章节对应的脚本与部署表哈希。
+**阶段验收结果**：已达成全部验收标准，且提前确认 `missionAsset%03d` / `missionUnit%03d` / `missionSound%03d` 均为标准 `dt2` 表，大幅降低 M3 跨地图复用的技术风险。
 
 ---
 

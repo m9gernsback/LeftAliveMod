@@ -15,29 +15,45 @@
 ```text
 LeftAliveMod/
 ├── docs/
-│   ├── RESEARCH.md     # 引擎、保护机制、归档格式、脚本与机甲系统的底层调研报告
-│   └── ROADMAP.md      # 架构设计、分阶段里程碑、风险与验证方案
+│   ├── RESEARCH.md       # 引擎、保护机制、归档格式、脚本与机甲系统的底层调研报告
+│   ├── ROADMAP.md        # 架构设计、分阶段里程碑、风险与验证方案
+│   └── DATA_CATALOG.md   # 自动提取的全机甲/武器/22张关卡地图数据字典
+├── data/
+│   └── game_catalog.json # 机器可读的游戏元数据目录（供插件与脚本生成使用）
 ├── tools/
-│   ├── gdat_tool.py    # GxArchivedFile*.dat (GDAT) 索引检查与解包工具
-│   └── dt2_tool.py     # Orochi dt2 (BILZ/ZLIB) 数据表解析与导出工具
-├── src/                # (M1+) C++20 运行时插件 / DLL 代理 / D3D11 ImGui 界面
-└── mods/               # (M2+) 自定义模式 Lua 脚本与数据表覆写文件
+│   ├── gdat_tool.py      # GDAT 哈希计算 / 索引检查 / 解包 / 补丁打包工具
+│   ├── dt2_tool.py       # Orochi dt2 (BILZ/ZLIB) 无损双向编解码工具 (dt2 <-> JSON)
+│   └── catalog_game_data.py # 批量扫描归档并生成 data/game_catalog.json 与 docs/DATA_CATALOG.md
+├── tests/
+│   ├── test_dt2_roundtrip.py # dt2 编解码合成测试 + 352 张真实游戏表往返测试
+│   └── test_gdat_tool.py     # GDAT 哈希与补丁归档往返测试
+├── src/                  # (M1+) C++20 运行时插件 / DLL 代理 / D3D11 ImGui 界面
+└── mods/                 # (M2+) 自定义模式 Lua 脚本与数据表覆写文件
 ```
 
 ## 本地开发环境
 
 - **目标游戏目录**：`E:\SteamLibrary\steamapps\common\LEFT ALIVE`
 - **编译器**：Visual Studio 2022 Professional（C++20 / x64）+ CMake
-- **脚本与分析工具**：Python 3（`tools/` 仅依赖标准库）
+- **脚本与分析工具**：Python 3（`tools/` 与 `tests/` 仅依赖标准库）
 
-## 快速试用分析工具
+## 快速使用工具与测试
 
 ```powershell
-# 查看 GxArchivedFile004.dat 的归档摘要
+# 运行全部单元测试（含 338 张 004.dat 与 14 张 playerWapPlacementData 真实往返校验）
+python -m unittest discover -s tests -v
+
+# 计算资产路径的 GDAT h1 哈希
+python tools/gdat_tool.py hash asset/csv/equipParam asset/mission/pack/missionUnit130
+
+# 查看 GxArchivedFile004.dat 归档摘要
 python tools/gdat_tool.py info "E:\SteamLibrary\steamapps\common\LEFT ALIVE\game\resource\masterWin64\GxArchivedFile004.dat"
 
-# 将某个 dt2 条目解析为可读 JSON（例如章节-地图映射表 0x0b945180）
+# 将 dt2 解码为 JSON（加 --typed 可 100% 保留原始类型标签）并支持 encode 回写
 python tools/dt2_tool.py inspect "E:\SteamLibrary\steamapps\common\LEFT ALIVE\game\resource\masterWin64\GxArchivedFile004.dat" 0x0b945180
+
+# 重新扫描本地游戏归档生成数据目录
+python tools/catalog_game_data.py
 ```
 
 > **注意**：严禁将原版游戏资产文件（`.dat` / `.exe` / `.sab` 等）提交到本仓库。`.gitignore` 已默认屏蔽相关扩展名及 `extracted/` 目录。
