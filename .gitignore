@@ -10,6 +10,7 @@ dist/
 *.lib
 *.dll
 *.exe
+*.log
 
 # Extracted / copyrighted game files (NEVER commit game assets)
 extracted/

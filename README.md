@@ -27,7 +27,11 @@ LeftAliveMod/
 ├── tests/
 │   ├── test_dt2_roundtrip.py # dt2 编解码合成测试 + 352 张真实游戏表往返测试
 │   └── test_gdat_tool.py     # GDAT 哈希与补丁归档往返测试
-├── src/                  # (M1+) C++20 运行时插件 / DLL 代理 / D3D11 ImGui 界面
+├── src/
+│   └── plugin/           # C++20 运行时插件 (version.dll 代理 + D3D11 ImGui + 文件/LuaJIT 探针)
+├── scripts/
+│   ├── build_plugin.ps1  # CMake + VS2022 (x64) 一键编译 version.dll
+│   └── deploy_plugin.ps1 # 一键部署 / -Uninstall 卸载至游戏目录
 └── mods/                 # (M2+) 自定义模式 Lua 脚本与数据表覆写文件
 ```
 
@@ -37,7 +41,23 @@ LeftAliveMod/
 - **编译器**：Visual Studio 2022 Professional（C++20 / x64）+ CMake
 - **脚本与分析工具**：Python 3（`tools/` 与 `tests/` 仅依赖标准库）
 
-## 快速使用工具与测试
+## 编译与部署运行时插件（M1）
+
+```powershell
+# 1. 编译 Release x64 version.dll（首次运行会自动拉取 MinHook 与 Dear ImGui v1.91.6）
+.\scripts\build_plugin.ps1 -Config Release
+
+# 2. 部署到游戏目录（不会修改任何原版文件）
+.\scripts\deploy_plugin.ps1 -Config Release
+
+# 3. 通过 Steam 启动 LEFT ALIVE，按 F8 开关覆层界面，日志输出位于：
+#    E:\SteamLibrary\steamapps\common\LEFT ALIVE\game\bin\win\LeftAliveMod.log
+
+# 如需完全卸载还原：
+.\scripts\deploy_plugin.ps1 -Uninstall
+```
+
+## 快速使用离线工具与测试
 
 ```powershell
 # 运行全部单元测试（含 338 张 004.dat 与 14 张 playerWapPlacementData 真实往返校验）
