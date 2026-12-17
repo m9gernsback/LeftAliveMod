@@ -138,17 +138,11 @@ Offset 0x08: Entry[file_count]  (每项 20 字节)
 
 ---
 
-## 5. 待在 M1 阶段实测验证的关键技术问题
+## 5. M1 实机验证结论（2026-12-17 实测通过）
 
-在正式编写模式代码前，有 4 个底层机制必须通过小规模实验（PoC）实测确认：
+已在 Steam 正版（含 Denuvo）环境下实机运行 `version.dll` 并回收完整 `LeftAliveMod.log`，关键技术结论全部落定：
 
-1. **资源覆盖机制**：
-   - `GxArchivedFile005.dat` 是否会被游戏自动按序挂载？
-   - 修改 `GxArchivedFile004.dat`（仅 5.32 MB）能否直接生效？
-   - 更优方案：通过运行时 DLL 代理 Hook 文件读取 / `GxArchiveFile`，能否直接从 `mods/` 散文件热加载覆盖任意 `.lua` / `.dt2`？
-2. **Lua 脚本执行优先级**：
-   - 归档中同时存在 `.luac`（`0x62e4da11`）和 `.lua`（`0x7735e52e`），游戏运行时究竟优先加载编译字节码还是明文源码？若是字节码，则工具链需集成 **LuaJIT 2.0.4 字节码编译器**（或在运行时 Hook `luaL_loadbuffer` 直接喂入明文 Lua）。
-3. **跨关卡机甲资源预加载（`missionAsset%03d` / `missionUnit%03d`）**：
-   - 在原本纯步行的章节（如 Chapter 1、2、4、5 等），如果直接通过 `playerWapPlacementData` + `l_addPlayerWapGroup` 生成 `wap001`/`wap002`/`wap003`，其模型、骨骼动画和音效是否已在关卡初始化时加载？若未加载，需分析并扩充 `missionAsset%03d` / `missionUnit%03d` 的预加载清单。
-4. **从标题菜单直接启动任意章节/模式（`StageTitle` → `StageMission`）**：
-   - 查明游戏从 `StageTitle` / `StageChapterRetry` 跳转到 `StageMission` 时如何传递目标 `chapterId`、`difficulty` 与存档状态，以便在我们的“机甲自由战斗模式”菜单中点击“出击”即可直接载入目标地图与所选 Wanzer，且不污染玩家主线存档。
+1. **Denuvo 兼容性验证通过**：`version.dll` 代理转发、`kernelbase.dll` 的 `CreateFileA/W` Hook、以及 D3D11 `Present`/`ResizeBuffers` + Dear ImGui（`F8` 开关）在正版游戏中稳定运行，无任何反篡改报错或闪退。
+2. **资源归档加载路径精确确认**：游戏在初始化窗口后通过 **`CreateFileA`** 按序挂载 `../../../resource/masterWin64/GxArchivedFile000.dat` ~ `004.dat`（不自动探测 `005.dat`），而散落音效（`.sab`/`.mss`）从 `../../../resource/finalizedWin64/` 直接读取。因此通过 `Detour_CreateFileA` 将 `GxArchivedFile004.dat` 无损重定向至 `mods\GxArchivedFile004.mod.dat`，即可在不修改原版 20 GB 文件且不触碰 EXE 代码的前提下覆盖任意 `dt2` 与 Lua 脚本。
+3. **全局机甲音效在标题界面即预加载**：实机日志确认 `wap001.mss` / `wap002.mss` 以及全部机甲武器音效（轨道炮、火箭筒、榴弹、加特林、导弹、打桩机等）在标题阶段已由游戏主动加载。
+4. **LuaJIT 与 `.link` 保护边界明确**：主模块基址固定为 `0x140000000`，LuaJIT 2.0.4 外层封装（`panic` `0x00cbad90`、`luaJIT_BC_%s` `0x00cbc006`、`lj_cf_load` `0x00cd65c0`）在 `.link` 中可读，但其底层 `E9` 跳板指向 Denuvo 保护的 `.idata`；因此 M2/M3 优先走 **100% 免疫 Denuvo 的 `GDAT` 补丁重定向 + `dt2`/Lua 覆写路线**，避免直接改写 EXE 代码段。

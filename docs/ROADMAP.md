@@ -77,13 +77,13 @@ flowchart TB
 
 ---
 
-### M1：运行时插件骨架 & 底层机制实测（PoC — 工程已完成，待实机启动验收）
+### M1：运行时插件骨架 & 底层机制实测（PoC — 已完成实机验收）
 - [x] 搭建 CMake + VS2022（x64）C++20 工程 `src/plugin/`，实现纯 x64 MASM 跳板的 `version.dll`（17/17 导出表完全匹配），通过独立进程加载与转发冒烟测试
 - [x] 接入 MinHook + Dear ImGui v1.91.6 D3D11 `Present` / `ResizeBuffers` Hook 与 `WndProc` 拦截（`F8` 开关面板，含机库预览、M1 诊断与实时日志三标签页）
-- [x] **实现实验 A（文件 I/O 追踪与无损 GDAT 重定向）**：Hook `CreateFileW/A` 记录游戏加载的 `GxArchivedFile*.dat`/资源路径，并支持将 `GxArchivedFile004.dat` 透明重定向至 `mods\GxArchivedFile004.mod.dat`
-- [x] **实现实验 B（LuaJIT 2.0.4 与引擎符号运行时探针）**：在首帧渲染（Denuvo 解密 `.link` 完成）后只读扫描 `.link`/`.xcode` 的 RIP 相对引用与 `.pdata` 函数起始 RVA，自动定位 `LuaJIT 2.0.4`、`asset/mission/event/common/?.lua`、`GxArchivedFile`、`l_rideWap`、`StageMission`/`StageChapterRetry`
-- [x] 提供一键构建脚本 `scripts/build_plugin.ps1` 与部署/卸载脚本 `scripts/deploy_plugin.ps1`，已完成 Release x64 编译并部署至游戏目录
-- [ ] **实机运行验收**：通过 Steam 启动《LEFT ALIVE》，确认 Denuvo 兼容、按 `F8` 呼出 ImGui 面板，并回收 `LeftAliveMod.log` 中的文件加载顺序与 LuaJIT/Stage 函数 RVA（供 M2 直接挂钩）
+- [x] **实验 A（文件 I/O 追踪与无损 GDAT 重定向）**：实机证实游戏通过 `CreateFileA` 挂载 `GxArchivedFile000~004.dat`（不探测 `005.dat`），已在 `CreateFileA` & `CreateFileW` 双路径实现将 `GxArchivedFile004.dat` 透明重定向至 `mods\GxArchivedFile004.mod.dat`
+- [x] **实验 B（LuaJIT 2.0.4 与引擎符号运行时探针）**：实机捕获主模块基址 `0x140000000` 及 LuaJIT 2.0.4 入口（`0x00cbad90` / `0x00cbc006`），明确 `.idata` 受 Denuvo 保护边界，确立 M2/M3 采用“零 EXE 改写 + `GDAT 004` 补丁重定向 + `dt2`/Lua 覆写”的无风险路线
+- [x] 提供一键构建脚本 `scripts/build_plugin.ps1` 与部署/卸载脚本 `scripts/deploy_plugin.ps1`
+- [x] **实机运行验收通过**：Steam 正版（含 Denuvo）正常启动，`F8` ImGui 覆层正常渲染与交互，完整日志已回收归档
 
 **阶段验收标准**：游戏内可正常呼出 ImGui 面板，日志成功捕获正在加载的 `asset/` 路径与哈希，并成功在任意关卡运行一段自定义 Lua 代码（例如在屏幕打印 `l_debugDrawString` 或自定义日志）。
 

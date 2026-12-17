@@ -130,6 +130,23 @@ static HANDLE WINAPI Detour_CreateFileW(
     return h;
 }
 
+static std::string TryResolveRedirectA(const char* original_path) {
+    const auto& cfg = core::ModConfig::Instance();
+    if (!cfg.enable_gdat_redirect || !original_path) {
+        return {};
+    }
+
+    std::string lower = ToLowerAscii(std::string(original_path));
+    if (lower.find("gxarchivedfile004.dat") != std::string::npos &&
+        lower.find(".mod.dat") == std::string::npos) {
+        std::wstring candidate = cfg.mods_dir + L"\\GxArchivedFile004.mod.dat";
+        if (FileExistsW(candidate)) {
+            return WideToUtf8(candidate.c_str());
+        }
+    }
+    return {};
+}
+
 static HANDLE WINAPI Detour_CreateFileA(
     LPCSTR lpFileName,
     DWORD dwDesiredAccess,
@@ -149,14 +166,23 @@ static HANDLE WINAPI Detour_CreateFileA(
     std::string lower = ToLowerAscii(path_str);
     bool interesting = IsInterestingPath(lower);
 
+    std::string redirected = TryResolveRedirectA(lpFileName);
+    LPCSTR effective_path = redirected.empty() ? lpFileName : redirected.c_str();
+
     HANDLE h = g_orig_CreateFileA(
-        lpFileName, dwDesiredAccess, dwShareMode, lpSecurityAttributes,
+        effective_path, dwDesiredAccess, dwShareMode, lpSecurityAttributes,
         dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile);
 
     if (interesting && core::ModConfig::Instance().trace_file_io) {
         const bool ok = (h != INVALID_HANDLE_VALUE);
-        RecordTrace(path_str, false, ok);
-        LOG_INFO("[FileHook] CreateFileA '%s' (ok=%d)", path_str.c_str(), ok ? 1 : 0);
+        const bool was_redir = !redirected.empty();
+        RecordTrace(path_str, was_redir, ok);
+        if (was_redir) {
+            LOG_INFO("[FileHook] REDIRECTED CreateFileA '%s' -> '%s' (ok=%d)",
+                     path_str.c_str(), redirected.c_str(), ok ? 1 : 0);
+        } else {
+            LOG_INFO("[FileHook] CreateFileA '%s' (ok=%d)", path_str.c_str(), ok ? 1 : 0);
+        }
     }
 
     g_in_file_hook = false;
