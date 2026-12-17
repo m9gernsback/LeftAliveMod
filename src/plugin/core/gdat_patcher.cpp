@@ -26,9 +26,10 @@ struct ChapterSlotMeta {
     int primary_wap_id;
 };
 
+// Must match SUPPORTED_M2_CHAPTERS[*]["mod_wap_id"] in tools/build_m2_patch.py
 constexpr ChapterSlotMeta kM2Chapters[] = {
-    {10, 0},  {30, 0},  {60, 0},  {70, 0},  {80, 0}, {90, 0},
-    {100, 2}, {110, 0}, {120, 0}, {130, 0}, {140, 0},
+    {10, 9},  {30, 9},  {60, 9},  {70, 9},  {80, 9}, {90, 9},
+    {100, 9}, {110, 9}, {120, 9}, {130, 2}, {140, 9},
 };
 
 uint32_t GdatHash(const char* path) {

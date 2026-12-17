@@ -47,7 +47,7 @@ class TestM2PatchBuilder(unittest.TestCase):
             if h2 == DT2_H2:
                 entries_map[h1] = (off, sz)
 
-        for ch, wap_id in [(10, 0), (30, 0), (100, 2), (130, 0)]:
+        for ch, base_id, mod_id in [(10, 0, 9), (30, 0, 9), (100, 2, 9), (130, 0, 2)]:
             path = f"asset/mission/csv/missionData{ch:03d}/playerWapPlacementData{ch:03d}"
             off, sz = entries_map[gdat_hash(path)]
             with open(arc3, "rb") as f:
@@ -64,7 +64,7 @@ class TestM2PatchBuilder(unittest.TestCase):
             for preset in VALID_WANZER_PRESETS:
                 for r_arm, l_arm, r_shd, l_shd in weapon_combos:
                     patched = patch_player_wap_dt2(
-                        raw, preset, r_arm, l_arm, r_shd, l_shd, target_wap_id=wap_id
+                        raw, preset, r_arm, l_arm, r_shd, l_shd, base_wap_id=base_id, mod_wap_id=mod_id
                     )
                     sizes.add(len(patched))
                     # Verify uncompressed BILZ flag=0 with exact size (zero trailing bytes)
@@ -73,10 +73,10 @@ class TestM2PatchBuilder(unittest.TestCase):
                     self.assertEqual(len(patched), len(hdr) + 16 + len(body))
 
                     dec = decode_dt2_blob(patched)
-                    # Find target row
-                    target_row = next(r for r in dec["rows"][1:] if r[0] == wap_id)
+                    # Find dedicated mod_wap_id row
+                    target_row = next(r for r in dec["rows"][1:] if r[0] == mod_id)
                     self.assertEqual(target_row[2], preset)
-                    self.assertEqual(target_row[3], 0)
+                    self.assertEqual(target_row[3], 900)
                     self.assertEqual(target_row[6], 1)
                     self.assertEqual(target_row[8:12], [r_arm, l_arm, r_shd, l_shd])
 
@@ -150,8 +150,9 @@ class TestM2PatchBuilder(unittest.TestCase):
                     off, sz = idx[(wap_h1, DT2_H2)]
                     f.seek(off)
                     dec = decode_dt2_blob(f.read(sz))
-                    row = next(r for r in dec["rows"][1:] if r[0] == meta["wap_id"])
+                    row = next(r for r in dec["rows"][1:] if r[0] == meta["mod_wap_id"])
                     self.assertEqual(row[2], "playerOldWAP")
+                    self.assertEqual(row[3], 900)
                     self.assertEqual(row[8:12], [5030, 5410, 5200, 5100])
 
                     for pref in ("PROGRESS", "MISSION", "MAIN"):

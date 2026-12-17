@@ -63,18 +63,23 @@ PAD_PREFIX = "LAMOD:"
 
 # All 11 story chapters that have a native playerWapPlacementData%03d entry.
 # mission_script_id is extracted from each chapter's official PROGRESS_%03d_0000.
+# mod_wap_id uses an unused ID (9 for Ch010..120/140, 2 for Ch130) + groupID=900
+# spawned via l_addPlayerWapGroup(900) so Continue save files can NEVER overwrite
+# our custom 4-slot weapon loadout with stale saved weapon state from id=0!
+MOD_WAP_GROUP_ID = 900
+
 SUPPORTED_M2_CHAPTERS: Dict[int, Dict[str, Any]] = {
-    10:  {"wap_id": 0, "mission_script_id": 500,    "extra_enemy_groups": [10, 20, 70], "play_wap_bgm": True},
-    30:  {"wap_id": 0, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    60:  {"wap_id": 0, "mission_script_id": 500,    "extra_enemy_groups": [],           "play_wap_bgm": True},
-    70:  {"wap_id": 0, "mission_script_id": 500,    "extra_enemy_groups": [],           "play_wap_bgm": True},
-    80:  {"wap_id": 0, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    90:  {"wap_id": 0, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    100: {"wap_id": 2, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    110: {"wap_id": 0, "mission_script_id": 500,    "extra_enemy_groups": [],           "play_wap_bgm": True},
-    120: {"wap_id": 0, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
-    130: {"wap_id": 0, "mission_script_id": 500,    "extra_enemy_groups": [],           "play_wap_bgm": True},
-    140: {"wap_id": 0, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    10:  {"base_wap_id": 0, "mod_wap_id": 9, "mission_script_id": 500,    "extra_enemy_groups": [10, 20, 70], "play_wap_bgm": True},
+    30:  {"base_wap_id": 0, "mod_wap_id": 9, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    60:  {"base_wap_id": 0, "mod_wap_id": 9, "mission_script_id": 500,    "extra_enemy_groups": [],           "play_wap_bgm": True},
+    70:  {"base_wap_id": 0, "mod_wap_id": 9, "mission_script_id": 500,    "extra_enemy_groups": [],           "play_wap_bgm": True},
+    80:  {"base_wap_id": 0, "mod_wap_id": 9, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    90:  {"base_wap_id": 0, "mod_wap_id": 9, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    100: {"base_wap_id": 2, "mod_wap_id": 9, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    110: {"base_wap_id": 0, "mod_wap_id": 9, "mission_script_id": 500,    "extra_enemy_groups": [],           "play_wap_bgm": True},
+    120: {"base_wap_id": 0, "mod_wap_id": 9, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
+    130: {"base_wap_id": 0, "mod_wap_id": 2, "mission_script_id": 500,    "extra_enemy_groups": [],           "play_wap_bgm": True},
+    140: {"base_wap_id": 0, "mod_wap_id": 9, "mission_script_id": 100001, "extra_enemy_groups": [],           "play_wap_bgm": True},
 }
 
 
@@ -110,12 +115,20 @@ def patch_player_wap_dt2(
     weapon_l_arm: int,
     weapon_r_shd: int,
     weapon_l_shd: int,
-    target_wap_id: int = 0,
+    base_wap_id: int = 0,
+    mod_wap_id: int = 9,
 ) -> bytes:
     """
-    Patch the primary player Wanzer row in a playerWapPlacementData%03d dt2 blob.
-    Uses BILZ flag=0 (uncompressed) and fixed-size row[1] encoding so the output
-    blob size is 100% invariant across all valid preset_id and weapon ID changes.
+    Append a dedicated Mod Wanzer row (id=mod_wap_id, groupID=900) cloned from
+    the chapter's primary Wanzer spawn point, and move the original base_wap_id
+    to groupID=9999 so it does not collide on spawn point 0.
+
+    Using a brand-new wap_id + dynamic l_addPlayerWapGroup(900) guarantees that
+    Continue / mid-chapter save files can NEVER overwrite our custom 4-slot
+    weapon loadout with stale saved weapons from id=0.
+
+    Uses BILZ flag=0 (uncompressed) and fixed-size encoding on the mod_wap_id
+    row so the output blob size is 100% invariant across all preset/weapon swaps.
     """
     if preset_id not in VALID_WANZER_PRESETS:
         raise ValueError(f"Unknown Wanzer preset '{preset_id}'. Valid: {VALID_WANZER_PRESETS}")
@@ -133,34 +146,48 @@ def patch_player_wap_dt2(
     if len(rows) < 2:
         raise ValueError("playerWapPlacementData table has no data rows")
 
-    # Find the primary player Wanzer row (matching target_wap_id, fallback to row[1])
-    target_idx = 1
+    # Find the primary player Wanzer row to inherit its open spawn point (col[5]) & col[4]/col[7]
+    base_idx = 1
     for idx in range(1, len(rows)):
         row = rows[idx]
-        if row and row[0]["v"] == target_wap_id:
-            target_idx = idx
+        if row and row[0]["v"] == base_wap_id:
+            base_idx = idx
             break
 
-    row = list(rows[target_idx])
-    while len(row) < 12:
-        row.append({"t": 8, "v": None})
+    base_row = [dict(c) for c in rows[base_idx]]
+    while len(base_row) < 13:
+        base_row.append({"t": 8, "v": None})
 
-    # col[1] = fixed-budget padding comment (dtype 0), col[2] = preset_id (dtype 0)
-    row[1] = {"t": 0, "v": make_fixed_pad_string(preset_id)}
-    row[2] = {"t": 0, "v": preset_id}
-    # col[3] = groupID -> 0 so the Wanzer spawns immediately on mission start
-    row[3] = {"t": 5, "v": 0}
-    # col[6] = initial rideable flag -> 1 (immediately boardable)
-    row[6] = {"t": 5, "v": 1}
-    # col[8..11] = Right Arm, Left Arm, Right Shoulder, Left Shoulder (all fixed dtype=6 int16)
-    row[8] = {"t": 6, "v": int(weapon_r_arm)}
-    row[9] = {"t": 6, "v": int(weapon_l_arm)}
-    row[10] = {"t": 6, "v": int(weapon_r_shd)}
-    row[11] = {"t": 6, "v": int(weapon_l_shd)}
+    # Clone into our fresh mod_wap_id row (groupID = MOD_WAP_GROUP_ID = 900)
+    mod_row = [dict(c) for c in base_row]
+    mod_row[0] = {"t": 5, "v": int(mod_wap_id)}
+    mod_row[1] = {"t": 0, "v": make_fixed_pad_string(preset_id)}
+    mod_row[2] = {"t": 0, "v": preset_id}
+    mod_row[3] = {"t": 6, "v": int(MOD_WAP_GROUP_ID)}
+    # col[4] = status/flag (keep base_row's, usually 2), col[5] = spawn pointID (keep base_row's)
+    mod_row[6] = {"t": 5, "v": 1}  # immediately rideable
+    mod_row[8] = {"t": 6, "v": int(weapon_r_arm)}
+    mod_row[9] = {"t": 6, "v": int(weapon_l_arm)}
+    mod_row[10] = {"t": 6, "v": int(weapon_r_shd)}
+    mod_row[11] = {"t": 6, "v": int(weapon_l_shd)}
+    mod_row[12] = {"t": 5, "v": 1}
 
-    rows[target_idx] = row
+    # Move original base_row to inactive groupID=9999 so it does not spawn overlapping mod_row
+    base_row[3] = {"t": 6, "v": 9999}
+    rows[base_idx] = base_row
+
+    # Replace existing mod_wap_id row if present, else append
+    replaced_mod = False
+    for idx in range(1, len(rows)):
+        if rows[idx] and rows[idx][0]["v"] == mod_wap_id:
+            rows[idx] = mod_row
+            replaced_mod = True
+            break
+    if not replaced_mod:
+        rows.append(mod_row)
+
     dec["rows"] = rows
-    # Always serialize uncompressed (BILZ flag=0) for deterministic byte length & fast C++ hot-swap
+    dec["num_rows"] = len(rows)
     return encode_dt2_blob(dec, force_flag=0)
 
 
@@ -375,22 +402,24 @@ function main()
     l_sleep(0.4)
     coroutine.yield "Sleep"
 
-    -- 3. Unlock all 4 Wanzer weapon slots and enable boarding/exiting
+    -- 3. Dynamically spawn fresh Mod Wanzer group ({MOD_WAP_GROUP_ID}) so Continue saves
+    --    never overwrite our 4-slot loadout with stale saved weapons from id=0
     local wapId = {int(wap_id)}
+    if l_addPlayerWapGroup then
+        l_addPlayerWapGroup({MOD_WAP_GROUP_ID})
+    end
+    l_sleep(0.6)
+    coroutine.yield "Sleep"
+
     unlockWanzer(wapId)
 
-    -- 4. Directly board the configured Wanzer (with Continue/mid-save retry & spawn fallback)
+    -- 4. Directly board the freshly spawned Mod Wanzer (with retry)
     if autoBoard then
         l_rideWap(wapId)
-        l_sleep(0.3)
+        l_sleep(0.4)
         coroutine.yield "Sleep"
 
         if l_isRideWap and not l_isRideWap() then
-            if l_addPlayerWapGroup then
-                l_addPlayerWapGroup(0)
-            end
-            l_sleep(0.6)
-            coroutine.yield "Sleep"
             unlockWanzer(wapId)
             l_rideWap(wapId)
         end
@@ -530,7 +559,8 @@ def build_m2_patch(
             weapon_l_arm=weapon_l_arm,
             weapon_r_shd=weapon_r_shd,
             weapon_l_shd=weapon_l_shd,
-            target_wap_id=meta["wap_id"],
+            base_wap_id=meta["base_wap_id"],
+            mod_wap_id=meta["mod_wap_id"],
         )
         overrides[(gdat_hash(wap_path), DT2_H2)] = patched_wap
 
@@ -577,7 +607,7 @@ def build_m2_patch(
         main_path = f"asset/mission/event/chapter{ch_str}/MAIN_{ch_str}_0000"
         main_src = generate_m2_main_script(
             chapter_id=ch,
-            wap_id=meta["wap_id"],
+            wap_id=meta["mod_wap_id"],
             auto_board=auto_board,
             disable_autosave=disable_autosave,
             extra_enemy_groups=meta["extra_enemy_groups"],
@@ -591,7 +621,8 @@ def build_m2_patch(
         chapter_summary.append(
             {
                 "chapter": ch,
-                "wap_id": meta["wap_id"],
+                "base_wap_id": meta["base_wap_id"],
+                "mod_wap_id": meta["mod_wap_id"],
                 "mission_script_id": meta["mission_script_id"],
                 "wap_dt2_h1": f"0x{gdat_hash(wap_path):08x}",
                 "wap_dt2_size": len(patched_wap),
