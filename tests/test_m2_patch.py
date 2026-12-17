@@ -10,6 +10,7 @@ from tools.build_m2_patch import (
     SUPPORTED_M2_CHAPTERS,
     VALID_WANZER_PRESETS,
     build_m2_patch,
+    generate_m2_main_script,
     generate_m2_mission_script,
     patch_player_wap_dt2,
 )
@@ -20,7 +21,7 @@ from tools.luajit_tool import LUAC_H2, compile_lua_source
 
 class TestM2PatchBuilder(unittest.TestCase):
     def test_luajit_compile_generated_script(self):
-        src = generate_m2_mission_script(
+        src = generate_m2_main_script(
             chapter_id=10,
             wap_id=0,
             auto_board=True,
@@ -110,6 +111,17 @@ class TestM2PatchBuilder(unittest.TestCase):
             count, entries = iter_gdat_entries(str(out_dat))
             self.assertGreater(count, 1852)
             idx = {(h1, h2): (off, sz) for _, h1, h2, off, sz in entries}
+            # Verify missionParamData col[21] == 0 for all M2 chapters
+            mp_h1 = gdat_hash("asset/mission/csv/missionParamData")
+            self.assertIn((mp_h1, DT2_H2), idx)
+            off, sz = idx[(mp_h1, DT2_H2)]
+            with open(out_dat, "rb") as f:
+                f.seek(off)
+                mp_dec = decode_dt2_blob(f.read(sz))
+                for r in mp_dec["rows"][1:]:
+                    if r and r[0] in SUPPORTED_M2_CHAPTERS:
+                        self.assertEqual(r[21], 0)
+
             with open(out_dat, "rb") as f:
                 for ch, meta in SUPPORTED_M2_CHAPTERS.items():
                     wap_h1 = gdat_hash(
@@ -123,17 +135,12 @@ class TestM2PatchBuilder(unittest.TestCase):
                     self.assertEqual(row[2], "playerOldWAP")
                     self.assertEqual(row[8:12], [5030, 5410, 5200, 5100])
 
-                    pr_h1 = gdat_hash(f"asset/mission/event/chapter{ch:03d}/PROGRESS_{ch:03d}_0000")
-                    self.assertIn((pr_h1, LUAC_H2), idx)
-                    off, sz = idx[(pr_h1, LUAC_H2)]
-                    f.seek(off)
-                    self.assertTrue(f.read(4) == b"\x1bLJ\x01")
-
-                    ms_h1 = gdat_hash(f"asset/mission/event/chapter{ch:03d}/MISSION_{ch:03d}_0000")
-                    self.assertIn((ms_h1, LUAC_H2), idx)
-                    off, sz = idx[(ms_h1, LUAC_H2)]
-                    f.seek(off)
-                    self.assertTrue(f.read(4) == b"\x1bLJ\x01")
+                    for pref in ("PROGRESS", "MISSION", "MAIN"):
+                        sc_h1 = gdat_hash(f"asset/mission/event/chapter{ch:03d}/{pref}_{ch:03d}_0000")
+                        self.assertIn((sc_h1, LUAC_H2), idx)
+                        off, sz = idx[(sc_h1, LUAC_H2)]
+                        f.seek(off)
+                        self.assertTrue(f.read(4) == b"\x1bLJ\x01")
 
 
 if __name__ == "__main__":

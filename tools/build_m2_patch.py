@@ -199,57 +199,41 @@ def merge_preload_dt2(original_raw: bytes, extra_rows: List[List[Any]]) -> Tuple
     return encode_dt2_blob(dec), added
 
 
+def patch_mission_param_dt2(original_raw: bytes, target_chapters: List[int]) -> bytes:
+    """
+    Set col[21] (opening RTD loading-screen hold flag) to 0 for all target M2 chapters
+    in `asset/mission/csv/missionParamData` so skipping the opening RTD cutscene
+    dismisses the loading screen immediately (matching Ch110/Ch130 behavior).
+    """
+    dec = decode_dt2_blob(original_raw, typed=True)
+    target_set = set(target_chapters)
+    for idx in range(1, len(dec["rows"])):
+        row = dec["rows"][idx]
+        if not row:
+            continue
+        ch_id = row[0].get("v")
+        if ch_id in target_set and len(row) > 21:
+            row[21] = {"t": 5, "v": 0}
+    return encode_dt2_blob(dec)
+
+
 def generate_m2_progress_script(
     chapter_id: int,
     mission_script_id: int,
-    wap_id: int,
-    auto_board: bool,
     disable_autosave: bool,
 ) -> str:
     """
-    Generate PROGRESS_%03d_0000 with a yield-free frame-counter state machine.
-    Works identically on BOTH New Game (progress == 0) AND Continue / mid-chapter
-    save loads (progress > 0), without relying on coroutine.yield or re-running
-    SCRIPT_MISSION after save restoration.
+    Generate PROGRESS_%03d_0000:
+      - Frame 1: disable autosave and start MISSION_%03d_0000 on New Game (progress == 0).
+      - Frame 20: fallback trigger `l_eventStart(1000)` (MAIN_%03d_0000) if Continue
+        restored a save state where neither MISSION nor Event 1000 was active yet.
     """
     return f"""--[[============================================================================
-  LeftAliveMod M2 - Progress Bootstrap & Auto-Board State Machine (Ch{chapter_id:03d})
+  LeftAliveMod M2 - Progress Bootstrap (Chapter {chapter_id:03d})
 ============================================================================]]
 local m2Tick = 0
 local m2Done = false
-local m2MissionStarted = false
-local m2AutoBoard = {"true" if auto_board else "false"}
 local m2DisableSave = {"true" if disable_autosave else "false"}
-local m2WapId = {int(wap_id)}
-
-local function loadRuntimeCfg()
-    if io and io.open then
-        local ok, f = pcall(io.open, "mods/wanzer_runtime.cfg", "r")
-        if ok and f then
-            for line in f:lines() do
-                local k, v = line:match("^%s*([%w_]+)%s*=%s*(%S+)%s*$")
-                if k == "auto_board" then
-                    m2AutoBoard = (v == "1" or v == "true")
-                elseif k == "disable_autosave" then
-                    m2DisableSave = (v == "1" or v == "true")
-                end
-            end
-            f:close()
-        end
-    end
-end
-
-local function unlockWanzer()
-    if l_setDefectWapEquip then
-        l_setDefectWapEquip(m2WapId, 0, false)
-        l_setDefectWapEquip(m2WapId, 1, false)
-        l_setDefectWapEquip(m2WapId, 2, false)
-        l_setDefectWapEquip(m2WapId, 3, false)
-    end
-    if l_setEnableRideWap then l_setEnableRideWap(m2WapId, true) end
-    if l_setEnableLeavWap then l_setEnableLeavWap(m2WapId, true) end
-    if l_setEnableRideWapLookAll then l_setEnableRideWapLookAll(true) end
-end
 
 function main()
     if m2Done then
@@ -258,41 +242,18 @@ function main()
     m2Tick = m2Tick + 1
 
     if m2Tick == 1 then
-        loadRuntimeCfg()
         if m2DisableSave then
             if l_setAutoSaveEnable then l_setAutoSaveEnable(false) end
             if l_skipEventEndAutoSaveRequest then l_skipEventEndAutoSaveRequest(true) end
             if l_setEventEndAutoSave then l_setEventEndAutoSave(false) end
         end
-        if not m2MissionStarted then
-            m2MissionStarted = true
-            local progress = l_getProgress and l_getProgress() or 0
-            if progress == 0 then
-                l_scriptStart({int(mission_script_id)})
-            end
+        local progress = l_getProgress and l_getProgress() or 0
+        if progress == 0 then
+            l_scriptStart({int(mission_script_id)})
         end
-    elseif m2Tick == 30 then
-        unlockWanzer()
-        if m2AutoBoard and l_rideWap then
-            if not (l_isRideWap and l_isRideWap()) then
-                l_rideWap(m2WapId)
-            end
-        end
-    elseif m2Tick == 65 then
-        if m2AutoBoard and not (l_isRideWap and l_isRideWap()) then
-            if l_addPlayerWapGroup then
-                l_addPlayerWapGroup(0)
-            end
-            unlockWanzer()
-        else
-            m2Done = true
-        end
-    elseif m2Tick == 100 then
-        if m2AutoBoard and not (l_isRideWap and l_isRideWap()) then
-            unlockWanzer()
-            if l_rideWap then
-                l_rideWap(m2WapId)
-            end
+    elseif m2Tick == 20 then
+        if not _G.__LAMOD_M2_STARTED and l_eventStart then
+            l_eventStart(1000)
         end
         m2Done = true
     end
@@ -302,13 +263,40 @@ end
 
 def generate_m2_mission_script(
     chapter_id: int,
+    disable_autosave: bool,
+) -> str:
+    """
+    Generate MISSION_%03d_0000: disable story autosave, skip opening RTD cutscene,
+    and immediately hand off to Event 1000 (MAIN_%03d_0000).
+    """
+    return f"""--[[============================================================================
+  LeftAliveMod M2 - Mission Init Handoff (Chapter {chapter_id:03d})
+============================================================================]]
+function main()
+    if {"true" if disable_autosave else "false"} then
+        if l_setAutoSaveEnable then l_setAutoSaveEnable(false) end
+        if l_skipEventEndAutoSaveRequest then l_skipEventEndAutoSaveRequest(true) end
+        if l_setEventEndAutoSave then l_setEventEndAutoSave(false) end
+    end
+    l_eventStart(1000)
+    l_eventEnd()
+end
+"""
+
+
+def generate_m2_main_script(
+    chapter_id: int,
     wap_id: int,
     auto_board: bool,
     disable_autosave: bool,
     extra_enemy_groups: List[int],
     play_wap_bgm: bool,
 ) -> str:
-    """Generate the M2 Wanzer Free Battle initialization Lua script for MISSION_%03d_0000."""
+    """
+    Generate MAIN_%03d_0000 (Event 1000) — the unified M2 Wanzer Free Battle entry
+    executed on BOTH New Game (via MISSION_%03d_0000 -> l_eventStart(1000)) AND
+    Continue / mid-chapter save loads (where Event 1000 resumes from line 1).
+    """
     spawn_lines = []
     for gid in extra_enemy_groups:
         spawn_lines.append(f"    l_addEnemyGroup({int(gid)})")
@@ -317,7 +305,7 @@ def generate_m2_mission_script(
     bgm_line = '    l_requestEventBgm("music_wap_battle")' if play_wap_bgm else "    -- Keep map default BGM"
 
     return f"""--[[============================================================================
-  LeftAliveMod M2 - Wanzer Free Battle Mission Init (Chapter {chapter_id:03d})
+  LeftAliveMod M2 - Wanzer Free Battle Main Entry (Chapter {chapter_id:03d})
 ============================================================================]]
 require "common"
 
@@ -352,6 +340,12 @@ local function unlockWanzer(wapId)
 end
 
 function main()
+    if _G.__LAMOD_M2_STARTED then
+        l_eventEnd()
+        return
+    end
+    _G.__LAMOD_M2_STARTED = true
+
     local autoBoard, disableSave = readRuntimeOverrides({"true" if auto_board else "false"}, {"true" if disable_autosave else "false"})
 
     -- 1. Protect story saves: disable all automatic save triggers in Wanzer Mode
@@ -361,8 +355,9 @@ function main()
         if l_setEventEndAutoSave then l_setEventEndAutoSave(false) end
     end
 
-    -- 2. Wait briefly for map geometry & save-state entity restoration
-    l_sleep(0.5)
+    -- 2. Dismiss loading/fade screen cleanly (paired with missionParamData col[21] = 0)
+    if l_fadeIn then l_fadeIn(0.5) end
+    l_sleep(0.4)
     coroutine.yield "Sleep"
 
     -- 3. Unlock all 4 Wanzer weapon slots and enable boarding/exiting
@@ -376,7 +371,6 @@ function main()
         coroutine.yield "Sleep"
 
         if l_isRideWap and not l_isRideWap() then
-            -- If a mid-chapter save did not have group 0 active, force-spawn group 0 and retry
             if l_addPlayerWapGroup then
                 l_addPlayerWapGroup(0)
             end
@@ -387,12 +381,12 @@ function main()
         end
     end
 
-    -- 5. Spawn combat opposition and start battle BGM
+    -- 5. Spawn combat opposition, trigger mission start banner, and start battle BGM
 {spawn_block}
 {bgm_line}
+    if l_missionStartProduction then l_missionStartProduction() end
+    if l_fadeIn then l_fadeIn(0.5) end
 
-    -- 6. Guarantee clean fade-in and hand full control to player
-    l_fadeIn(0.5)
     l_eventEnd()
 end
 """
@@ -480,6 +474,12 @@ def build_m2_patch(
     overrides: Dict[Tuple[int, int], bytes] = {}
     chapter_summary: List[Dict[str, Any]] = []
 
+    # 0. Patch global missionParamData (col[21] = 0 -> do not hold loading screen waiting for opening RTD)
+    mp_path = "asset/mission/csv/missionParamData"
+    mp_raw = _read_indexed_blob(index, mp_path, DT2_H2)
+    if mp_raw is not None:
+        overrides[(gdat_hash(mp_path), DT2_H2)] = patch_mission_param_dt2(mp_raw, target_chapters)
+
     for ch in target_chapters:
         if ch not in SUPPORTED_M2_CHAPTERS:
             raise ValueError(
@@ -521,13 +521,11 @@ def build_m2_patch(
             patched_sound, sound_added = merge_preload_dt2(sound_raw, sound_extra_rows)
             overrides[(gdat_hash(sound_path), DT2_H2)] = patched_sound
 
-        # 4. Compile and inject PROGRESS_%03d_0000 (triggers on both New Game & Continue saves)
+        # 4. Compile and inject PROGRESS_%03d_0000
         prog_path = f"asset/mission/event/chapter{ch_str}/PROGRESS_{ch_str}_0000"
         prog_src = generate_m2_progress_script(
             chapter_id=ch,
             mission_script_id=meta["mission_script_id"],
-            wap_id=meta["wap_id"],
-            auto_board=auto_board,
             disable_autosave=disable_autosave,
         )
         prog_luac = compile_lua_source(prog_src, luajit_exe=luajit_exe, strip=True)
@@ -535,9 +533,20 @@ def build_m2_patch(
         overrides[(prog_h1, LUAC_H2)] = prog_luac
         overrides[(prog_h1, LUA_H2)] = prog_src.encode("utf-8")
 
-        # 5. Compile and inject MISSION_%03d_0000 (both .luac bytecode and .lua source)
-        script_path = f"asset/mission/event/chapter{ch_str}/MISSION_{ch_str}_0000"
-        lua_src = generate_m2_mission_script(
+        # 5. Compile and inject MISSION_%03d_0000 (hands off to Event 1000 / MAIN_%03d_0000)
+        mission_path = f"asset/mission/event/chapter{ch_str}/MISSION_{ch_str}_0000"
+        mission_src = generate_m2_mission_script(
+            chapter_id=ch,
+            disable_autosave=disable_autosave,
+        )
+        mission_luac = compile_lua_source(mission_src, luajit_exe=luajit_exe, strip=True)
+        mission_h1 = gdat_hash(mission_path)
+        overrides[(mission_h1, LUAC_H2)] = mission_luac
+        overrides[(mission_h1, LUA_H2)] = mission_src.encode("utf-8")
+
+        # 6. Compile and inject MAIN_%03d_0000 (Event 1000 — runs on BOTH New Game & Continue saves!)
+        main_path = f"asset/mission/event/chapter{ch_str}/MAIN_{ch_str}_0000"
+        main_src = generate_m2_main_script(
             chapter_id=ch,
             wap_id=meta["wap_id"],
             auto_board=auto_board,
@@ -545,10 +554,10 @@ def build_m2_patch(
             extra_enemy_groups=meta["extra_enemy_groups"],
             play_wap_bgm=meta["play_wap_bgm"],
         )
-        luac_bytes = compile_lua_source(lua_src, luajit_exe=luajit_exe, strip=True)
-        script_h1 = gdat_hash(script_path)
-        overrides[(script_h1, LUAC_H2)] = luac_bytes
-        overrides[(script_h1, LUA_H2)] = lua_src.encode("utf-8")
+        main_luac = compile_lua_source(main_src, luajit_exe=luajit_exe, strip=True)
+        main_h1 = gdat_hash(main_path)
+        overrides[(main_h1, LUAC_H2)] = main_luac
+        overrides[(main_h1, LUA_H2)] = main_src.encode("utf-8")
 
         chapter_summary.append(
             {
@@ -560,8 +569,9 @@ def build_m2_patch(
                 "unit_rows_added": unit_added,
                 "sound_rows_added": sound_added,
                 "progress_script_h1": f"0x{prog_h1:08x}",
-                "mission_script_h1": f"0x{script_h1:08x}",
-                "mission_luac_size": len(luac_bytes),
+                "mission_script_h1": f"0x{mission_h1:08x}",
+                "main_script_h1": f"0x{main_h1:08x}",
+                "main_luac_size": len(main_luac),
             }
         )
 
