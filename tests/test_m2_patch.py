@@ -39,6 +39,9 @@ class TestM2PatchBuilder(unittest.TestCase):
         bc = compile_lua_source(src)
         self.assertTrue(bc.startswith(b"\x1bLJ\x01\x02"))
         self.assertGreater(len(bc), 100)
+        # Never emit crashing live-gameplay l_leaveWap() / l_killPlayerWap() calls
+        self.assertNotIn("l_leaveWap(", src)
+        self.assertNotIn("l_killPlayerWap(", src)
 
     @unittest.skipUnless(
         (DEFAULT_GAME_RES / "GxArchivedFile003.dat").is_file()
@@ -192,9 +195,9 @@ class TestM2PatchBuilder(unittest.TestCase):
                 ep_dec = decode_dt2_blob(f.read(sz))
                 rg_row = next(r for r in ep_dec["rows"][1:] if r and r[0] == 5200)
                 self.assertEqual(rg_row[54], 1)
-                self.assertEqual(rg_row[14], 24)  # 8 * 3
+                self.assertEqual(rg_row[14], 40)  # 8 * 5
                 mg_row = next(r for r in ep_dec["rows"][1:] if r and r[0] == 5010)
-                self.assertEqual(mg_row[14], 1800)  # 600 * 3
+                self.assertEqual(mg_row[14], 3000)  # 600 * 5
 
             # Verify missionUnit010 includes gatling001_l and Boss Svarog AI preloads
             u010_h1 = gdat_hash("asset/mission/pack/missionUnit010")
@@ -239,10 +242,11 @@ class TestM2PatchBuilder(unittest.TestCase):
                     off, sz = idx[(wap_h1, DT2_H2)]
                     f.seek(off)
                     dec = decode_dt2_blob(f.read(sz))
-                    # Verify safe single Mod Wanzer slot (ID strictly <= 9, total rows <= 10)
+                    # Verify safe Mod Wanzer slots (ID strictly <= 9, total rows <= 10, strictly sorted)
                     all_ids = [r[0] for r in dec["rows"][1:] if r and isinstance(r[0], int)]
                     self.assertLessEqual(max(all_ids), 9, f"Ch{ch:03d} playerWap ID exceeded engine max 9: {all_ids}")
                     self.assertLessEqual(len(all_ids), 10, f"Ch{ch:03d} playerWap row count exceeded 10: {len(all_ids)}")
+                    self.assertEqual(all_ids, sorted(all_ids), f"Ch{ch:03d} playerWap rows not strictly sorted by col[0]: {all_ids}")
                     for slot_wid, slot_gid in get_resupply_slots(meta["mod_wap_id"]):
                         row = next(r for r in dec["rows"][1:] if r[0] == slot_wid)
                         self.assertEqual(row[2], "playerOldWAP")
@@ -258,6 +262,12 @@ class TestM2PatchBuilder(unittest.TestCase):
                         off, sz = idx[(ep_ch_h1, DT2_H2)]
                         f.seek(off)
                         ep_ch_dec = decode_dt2_blob(f.read(sz))
+                        ep_ids = [r[0] for r in ep_ch_dec["rows"][1:] if r and isinstance(r[0], int)]
+                        self.assertEqual(
+                            ep_ids,
+                            sorted(ep_ids),
+                            f"Ch{ch:03d} enemyPlacementData not strictly sorted by col[0]!",
+                        )
                         groups_present = {r[2] for r in ep_ch_dec["rows"][1:] if len(r) > 2}
                         for wgid in WAVE_GROUP_IDS:
                             self.assertIn(wgid, groups_present, f"Missing wave group {wgid} in Ch{ch:03d}")

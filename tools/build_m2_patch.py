@@ -77,9 +77,9 @@ PAD_PREFIX = "LAMOD:"
 # For pure pedestrian chapters (base_wap_id=None), spawn_point_id=1 uses the verified
 # outdoor player start point (POINT_DATA_TYPE_PLAYER_SPAWN_POINT) in chapterXXX_level.
 MOD_WAP_GROUP_ID = 900
-MOD_WAP_RESUPPLY_GROUPS = (900,)
+MOD_WAP_RESUPPLY_GROUPS = (900, 901, 902)
 WAVE_GROUP_IDS = (9101, 9102, 9103, 9104, 9105)
-DEFAULT_AMMO_MULTIPLIER = 3
+DEFAULT_AMMO_MULTIPLIER = 5
 MISSION_PARAM_ROW10_SIG = "LAMOD_MP_ROW10:"
 
 # Standard player Wanzer ammo-bearing weapons boosted by DEFAULT_AMMO_MULTIPLIER in equipParam col[14]
@@ -215,12 +215,17 @@ def make_fixed_pad_string(preset_id: str) -> str:
 
 def get_resupply_slots(mod_wap_id: int) -> List[Tuple[int, int]]:
     """
-    Return the safe single player Wanzer slot `(mod_wap_id, 900)`.
-    Vanilla game tables strictly keep playerWap IDs within 0..9 (max 10 rows);
-    re-spawning group 900 after `l_killPlayerWap(mod_wap_id)` avoids exceeding
-    the engine's 0..9 playerWap ID table limit (critical on Ch130 which already has 9 vanilla rows).
+    Return 3 safe player Wanzer slots strictly within engine ID range `0..9`
+    (max 10 rows total) so F9 can drop fresh full-HP/full-ammo reserve Wanzers
+    WITHOUT ever calling the crashing `l_leaveWap()` / `l_killPlayerWap()` APIs:
+      - Standard chapters (`mod_wap_id == 9`, vanilla IDs <= 4): (9,900), (8,901), (7,902)
+      - Ch130 (`mod_wap_id == 2`, reusing disabled spawn-pt-2 rows 0 & 1): (2,900), (0,901), (1,902)
     """
-    return [(int(mod_wap_id), MOD_WAP_GROUP_ID)]
+    if int(mod_wap_id) == 2:
+        return [(2, 900), (0, 901), (1, 902)]
+    if int(mod_wap_id) < 2:
+        return [(int(mod_wap_id), 900)]
+    return [(int(mod_wap_id), 900), (int(mod_wap_id) - 1, 901), (int(mod_wap_id) - 2, 902)]
 
 
 def patch_player_wap_dt2(
@@ -333,6 +338,12 @@ def patch_player_wap_dt2(
                 break
         if not replaced:
             rows.append(mod_row)
+
+    # CRITICAL: OROCHI 4 ResCsvParam tables perform binary search on col[0] (primary key ID).
+    # Keep data rows strictly sorted in ascending order of col[0] across all 16 chapters!
+    data_rows = rows[1:]
+    data_rows.sort(key=lambda r: int(r[0]["v"]) if (r and isinstance(r[0].get("v"), int)) else 0)
+    rows = [rows[0]] + data_rows
 
     dec["rows"] = rows
     dec["num_rows"] = len(rows)
@@ -544,6 +555,7 @@ def _make_enemy_placement_row(
         row[0] = {"t": 2, "v": int(enemy_id)}
         row[2] = {"t": 6, "v": int(group_id)}
         row[3] = _typed_int_cell(spawn_pt)
+        row[16] = {"t": 8, "v": None}
         row[21] = _typed_int_cell(patrol_pt)
         row[27] = {"t": 5, "v": 1}
         return row[:28]
@@ -700,6 +712,13 @@ def patch_enemy_placement_dt2(
                 "boss_name": w["boss_name"],
             }
         )
+
+    # CRITICAL: OROCHI 4 ResCsvParam tables perform binary search on col[0] (enemy_id).
+    # All 16 vanilla enemyPlacementData tables are strictly ascending by col[0]; appending
+    # wave IDs (70101..70503) after vanilla tail rows (1000000/1000001) broke binary search!
+    data_rows = kept_rows[1:]
+    data_rows.sort(key=lambda r: int(r[0]["v"]) if (r and isinstance(r[0].get("v"), int)) else 0)
+    kept_rows = [kept_rows[0]] + data_rows
 
     dec["rows"] = kept_rows
     dec["num_rows"] = len(kept_rows)
@@ -1022,6 +1041,8 @@ local st = {{
     ammo_low = 0,
     last_cmd_seq = 0,
     io_ok = 0,
+    grp_num = -1,
+    spawned_slots = {{ [1] = true }},
 }}
 
 local function safeCall(fn, a, b, c)
@@ -1158,7 +1179,9 @@ local function writeHudState()
         "|boss_hp=" .. st.boss_hp ..
         "|resupply_count=" .. st.resupply_count ..
         "|wap_id=" .. st.cur_wap_id ..
-        "|has_waves=" .. hasW .. "|END#"
+        "|has_waves=" .. hasW ..
+        "|grp=" .. st.grp_num ..
+        "|io=" .. st.io_ok .. "|END#"
     _G.__LAMOD_WAVE_LIVE = compact
 
     if l_debugDrawString then
@@ -1224,22 +1247,38 @@ local function spawnAndBoardSlot(slotIdx, shouldBoard)
     end
 end
 
-local function resupplyWanzer()
+local function resupplyWanzer(autoOnly)
+    -- Deploy a fresh full-HP/5x-ammo reserve Wanzer from slots 901..902 (IDs <= 9)
+    -- without ejecting or destroying the active player Wanzer during live gameplay.
+    local riding = (l_isRideWap and l_isRideWap() == true)
+    if autoOnly and riding then
+        return
+    end
+
+    local nextIdx = nil
+    for i = 2, #RESUPPLY_SLOTS do
+        if not st.spawned_slots[i] then
+            nextIdx = i
+            break
+        end
+    end
+    if not nextIdx then
+        -- All reserve slots already deployed: unlock all deployed Wanzers so player can board any
+        for i = 1, #RESUPPLY_SLOTS do
+            unlockWanzer(RESUPPLY_SLOTS[i].id)
+        end
+        if not riding then
+            l_rideWap(st.cur_wap_id)
+        end
+        return
+    end
+
     local prevState = st.state
     st.state = "RESUPPLY"
     writeHudState()
 
-    if l_isRideWap and l_isRideWap() and l_leaveWap then
-        l_leaveWap()
-        waitSec(0.35)
-    end
-    if l_killPlayerWap then
-        l_killPlayerWap(st.cur_wap_id)
-        waitSec(0.5)
-    end
-
-    local nextIdx = (st.slot_idx % #RESUPPLY_SLOTS) + 1
-    spawnAndBoardSlot(nextIdx, true)
+    st.spawned_slots[nextIdx] = true
+    spawnAndBoardSlot(nextIdx, not riding)
     st.resupply_count = st.resupply_count + 1
     st.state = prevState
     writeHudState()
@@ -1293,17 +1332,18 @@ local function inspectWaveAlive(w)
         local eid = w.ids[i]
         local isBoss = (w.boss_id > 0 and eid == w.boss_id)
         local dead = false
-        if isBoss and l_isWapBossDestroy and l_isWapBossDestroy(eid) then
-            dead = true
-        elseif l_isEnemyDie and l_isEnemyDie(eid) then
+        if isBoss and l_isWapBossDestroy and l_isWapBossDestroy(eid) == true then
             dead = true
         elseif l_getEnemyLifeRate then
+            -- Match official common.lua isDeadGroupEnemy(): lifeRate <= 0.0 means dead
             local rate = l_getEnemyLifeRate(eid)
-            if rate <= 0.0 then
+            if type(rate) ~= "number" or rate <= 0.0 then
                 dead = true
             elseif isBoss then
                 bossHp = normalizeHpPercent(rate)
             end
+        elseif l_isEnemyDie and l_isEnemyDie(eid) == true then
+            dead = true
         end
         if not dead then
             alive = alive + 1
@@ -1323,6 +1363,7 @@ local function spawnWave(waveIdx)
     st.wave_title = w.title
     st.total = #w.ids
     st.alive = #w.ids
+    st.grp_num = -1
     st.boss_name = w.boss_name or ""
     st.boss_hp = (w.boss_id > 0) and 100 or -1
     st.countdown = 0
@@ -1348,7 +1389,18 @@ local function spawnWave(waveIdx)
         waitSec(0.1)
         createTicks = createTicks + 1
     end
-    waitSec(0.35)
+    -- Wait up to 2.0s for engine to register spawned enemies in group before entering FIGHT
+    local settleTicks = 0
+    while settleTicks < 20 do
+        local gnum = l_getGroupEnemyNum and l_getGroupEnemyNum(w.group_id) or -1
+        st.grp_num = gnum
+        if gnum > 0 or not l_getGroupEnemyNum then
+            break
+        end
+        waitSec(0.1)
+        settleTicks = settleTicks + 1
+    end
+    waitSec(0.25)
 
     st.state = "ENGAGE"
     writeHudState()
@@ -1437,10 +1489,17 @@ local function runWaveSkirmishLoop()
             fightTicks = fightTicks + 1
 
             local alive, bossHp = inspectWaveAlive(w)
-            local grpNum = l_getGroupEnemyNum and l_getGroupEnemyNum(w.group_id) or alive
+            local grpNum = l_getGroupEnemyNum and l_getGroupEnemyNum(w.group_id) or -1
+            st.grp_num = grpNum
+
+            -- If engine still reports living units in the wave group while per-ID check reads 0,
+            -- trust grpNum so a wave can never falsely clear while hostiles are still alive!
+            if alive <= 0 and grpNum > 0 then
+                alive = grpNum
+            end
 
             -- Anti-stuck safeguard: if engine reports 0 living units in group for 1.5s after spawn grace
-            if fightTicks >= 10 and grpNum <= 0 then
+            if fightTicks >= 10 and grpNum == 0 then
                 zeroGroupTicks = zeroGroupTicks + 1
                 if zeroGroupTicks >= 6 then
                     alive = 0
@@ -1499,7 +1558,7 @@ local function runWaveSkirmishLoop()
             if waveIdx < #WAVES then
                 local clearedTitle = "Wave " .. waveIdx .. " Cleared! Next: " .. WAVES[waveIdx + 1].title
                 if cfg.auto_resupply and not forceNext then
-                    resupplyWanzer()
+                    resupplyWanzer(true)
                 end
                 local interAction = runCountdown("INTERMISSION", clearedTitle, 5)
                 if interAction == "RESTART" then
@@ -1515,7 +1574,7 @@ local function runWaveSkirmishLoop()
                 if cfg.endless_mode then
                     st.cycle = st.cycle + 1
                     if cfg.auto_resupply and not forceNext then
-                        resupplyWanzer()
+                        resupplyWanzer(true)
                     end
                     local nextCycleTitle = "BOSS DEFEATED! Endless Cycle " .. st.cycle
                     local endAction = runCountdown("INTERMISSION", nextCycleTitle, 6)
