@@ -77,7 +77,7 @@ PAD_PREFIX = "LAMOD:"
 # For pure pedestrian chapters (base_wap_id=None), spawn_point_id=1 uses the verified
 # outdoor player start point (POINT_DATA_TYPE_PLAYER_SPAWN_POINT) in chapterXXX_level.
 MOD_WAP_GROUP_ID = 900
-MOD_WAP_RESUPPLY_GROUPS = (900, 901, 902, 903)
+MOD_WAP_RESUPPLY_GROUPS = (900,)
 WAVE_GROUP_IDS = (9101, 9102, 9103, 9104, 9105)
 DEFAULT_AMMO_MULTIPLIER = 3
 MISSION_PARAM_ROW10_SIG = "LAMOD_MP_ROW10:"
@@ -214,17 +214,12 @@ def make_fixed_pad_string(preset_id: str) -> str:
 
 def get_resupply_slots(mod_wap_id: int) -> List[Tuple[int, int]]:
     """
-    Return the 4 rotating player Wanzer resupply slots `(wap_id, group_id)`.
-    Slot 0 uses `mod_wap_id` (9 for Ch010..120/140/141, 2 for Ch130) + group 900;
-    Slots 1..3 use unused IDs 10..12 + groups 901..903 so inter-wave / F9 resupply
-    never hits a same-ID destroy/recreate race condition.
+    Return the safe single player Wanzer slot `(mod_wap_id, 900)`.
+    Vanilla game tables strictly keep playerWap IDs within 0..9 (max 10 rows);
+    re-spawning group 900 after `l_killPlayerWap(mod_wap_id)` avoids exceeding
+    the engine's 0..9 playerWap ID table limit (critical on Ch130 which already has 9 vanilla rows).
     """
-    return [
-        (int(mod_wap_id), MOD_WAP_RESUPPLY_GROUPS[0]),
-        (10, MOD_WAP_RESUPPLY_GROUPS[1]),
-        (11, MOD_WAP_RESUPPLY_GROUPS[2]),
-        (12, MOD_WAP_RESUPPLY_GROUPS[3]),
-    ]
+    return [(int(mod_wap_id), MOD_WAP_GROUP_ID)]
 
 
 def patch_player_wap_dt2(
@@ -525,12 +520,52 @@ def _make_enemy_placement_row(
     spawn_pt: int,
     patrol_pt: int,
     preset_key: str,
+    native_by_preset: Dict[str, List[Dict[str, Any]]],
+    chapter_tail_template: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
-    """Build a valid 28-column typed dt2 row for `enemyPlacementData%03d`."""
+    """
+    Build a valid 28-column typed dt2 row for `enemyPlacementData%03d`.
+    Prefers cloning an authentic native row of the same preset from the target
+    chapter (preserving chapter-specific weapons and col[16..27] schema).
+    """
+    if preset_key in native_by_preset:
+        row = [dict(c) for c in native_by_preset[preset_key]]
+        while len(row) < 28:
+            row.append({"t": 8, "v": None})
+        row[0] = {"t": 2, "v": int(enemy_id)}
+        row[2] = {"t": 6, "v": int(group_id)}
+        row[3] = _typed_int_cell(spawn_pt)
+        row[21] = _typed_int_cell(patrol_pt)
+        row[27] = {"t": 5, "v": 1}
+        return row[:28]
+
     cat, preset, ai_param, weapons, cost, _is_boss = ENEMY_WAVE_TEMPLATES[preset_key]
+    if chapter_tail_template and len(chapter_tail_template) >= 28:
+        row = [dict(c) for c in chapter_tail_template[:28]]
+        row[0] = {"t": 2, "v": int(enemy_id)}
+        row[2] = {"t": 6, "v": int(group_id)}
+        row[3] = _typed_int_cell(spawn_pt)
+        row[4] = {"t": 5, "v": int(cat)}
+        row[5] = {"t": 0, "v": preset}
+        row[6] = _typed_int_cell(ai_param)
+        row[7] = {"t": 5, "v": 0}
+        row[8] = {"t": 5, "v": 0}
+        row[9] = {"t": 5, "v": 0}
+        row[10] = {"t": 5, "v": 0}
+        row[11] = {"t": 5, "v": 0}
+        row[12] = _typed_int_cell(weapons[0])
+        row[13] = _typed_int_cell(weapons[1])
+        row[14] = _typed_int_cell(weapons[2])
+        row[15] = _typed_int_cell(weapons[3])
+        row[16] = {"t": 8, "v": None}
+        row[21] = _typed_int_cell(patrol_pt)
+        row[26] = _typed_int_cell(cost)
+        row[27] = {"t": 5, "v": 1}
+        return row
+
     return [
         {"t": 2, "v": int(enemy_id)},                  # col[0]:  unique enemy_id (int32)
-        {"t": 8, "v": None},                           # col[1]:  comment
+        {"t": 7, "v": None},                           # col[1]:  comment
         {"t": 6, "v": int(group_id)},                  # col[2]:  groupID (9101..9105)
         _typed_int_cell(spawn_pt),                     # col[3]:  spawn point_id
         {"t": 5, "v": int(cat)},                       # col[4]:  unit category (0=inf,1=drone,2=wap,4=tank)
@@ -568,8 +603,9 @@ def patch_enemy_placement_dt2(
     Append 5 escalating M4 Wave Skirmish enemy groups (groupIDs 9101..9105)
     into `enemyPlacementData%03d` while preserving all vanilla enemy rows.
 
-    Returns `(patched_dt2_bytes, wave_defs)`. If the chapter has no valid spawn
-    points (e.g. Ch020), returns `(original_raw, [])`.
+    Automatically maps infantry/drone presets to ones natively preloaded in the
+    chapter (e.g. `ene_elite` on Ch130, `ene_normal` on Ch010/Ch141) so no
+    missing character/ragdoll/weapon preload can ever crash the engine.
     """
     dec = decode_dt2_blob(original_raw, typed=True)
     rows = dec["rows"]
@@ -580,14 +616,33 @@ def patch_enemy_placement_dt2(
     if not inf_pts and not mech_pts:
         return original_raw, []
 
-    # Remove any previously injected wave rows (idempotency)
+    # Remove any previously injected wave rows (idempotency) & harvest native row templates
     wave_gid_set = set(WAVE_GROUP_IDS)
     kept_rows = [rows[0]]
+    native_by_preset: Dict[str, List[Dict[str, Any]]] = {}
+    chapter_tail_template: Optional[List[Dict[str, Any]]] = None
+
     for r in rows[1:]:
         gid = r[2].get("v") if len(r) > 2 else None
         if gid in wave_gid_set:
             continue
         kept_rows.append(r)
+        if len(r) >= 28:
+            pr = r[5].get("v")
+            if isinstance(pr, str) and pr not in native_by_preset:
+                native_by_preset[pr] = r
+            if chapter_tail_template is None:
+                chapter_tail_template = r
+
+    # Resolve safe infantry/drone aliases to presets already preloaded in this chapter
+    def resolve_preset(preset_key: str) -> str:
+        if preset_key == "ene_normal" and "ene_normal" not in native_by_preset and "ene_elite" in native_by_preset:
+            return "ene_elite"
+        if preset_key == "ene_elite" and "ene_elite" not in native_by_preset and "ene_normal" in native_by_preset:
+            return "ene_normal"
+        if preset_key == "drone001" and "drone001" not in native_by_preset and "drone" in native_by_preset:
+            return "drone"
+        return preset_key
 
     wave_plan = build_chapter_wave_plan(chapter_id)
     wave_defs: List[Dict[str, Any]] = []
@@ -600,7 +655,8 @@ def patch_enemy_placement_dt2(
         inf_cursor = 0
         mech_cursor = 0
 
-        for idx_u, preset_key in enumerate(w["units"]):
+        for idx_u, raw_preset_key in enumerate(w["units"]):
+            preset_key = resolve_preset(raw_preset_key)
             eid = 910000 + w_num * 100 + (idx_u + 1)
             is_heavy = preset_key in ("tank01", "enemyWAP", "enemyWAP_G", "enemyWAP_B", "bossWAP_R", "bossWAP_B")
             if is_heavy:
@@ -610,9 +666,19 @@ def patch_enemy_placement_dt2(
                 spawn_pt, patrol_pt = inf_pts[inf_cursor % len(inf_pts)]
                 inf_cursor += 1
 
-            kept_rows.append(_make_enemy_placement_row(eid, gid, spawn_pt, patrol_pt, preset_key))
+            kept_rows.append(
+                _make_enemy_placement_row(
+                    eid,
+                    gid,
+                    spawn_pt,
+                    patrol_pt,
+                    preset_key,
+                    native_by_preset=native_by_preset,
+                    chapter_tail_template=chapter_tail_template,
+                )
+            )
             enemy_ids.append(eid)
-            if ENEMY_WAVE_TEMPLATES[preset_key][5]:
+            if raw_preset_key in ENEMY_WAVE_TEMPLATES and ENEMY_WAVE_TEMPLATES[raw_preset_key][5]:
                 boss_id = eid
 
         wave_defs.append(
@@ -1111,7 +1177,7 @@ local function resupplyWanzer()
     end
     if l_killPlayerWap then
         l_killPlayerWap(st.cur_wap_id)
-        waitSec(0.25)
+        waitSec(0.5)
     end
 
     local nextIdx = (st.slot_idx % #RESUPPLY_SLOTS) + 1
@@ -1475,6 +1541,10 @@ function main()
     readRuntimeConfig()
     readLatestCommand(true)  -- Consume any stale command from a previous session
 
+    st.state = "BOOT"
+    st.wave_title = "Initializing Wanzer..."
+    writeHudState()
+
     -- 1. Protect story saves: disable all automatic save triggers in Wanzer Mode
     if cfg.disable_autosave then
         if l_setAutoSaveEnable then l_setAutoSaveEnable(false) end
@@ -1487,12 +1557,11 @@ function main()
     waitSec(0.4)
 
     -- 3. Spawn & board fresh Mod Wanzer Slot 1 (group 900)
+    st.state = "SPAWN_WAP"
+    writeHudState()
     spawnAndBoardSlot(1, cfg.auto_board)
 
-    -- 4. Start BGM, mission start production, and raise enemy limit if available
-    if l_setEnemyLimit then
-        pcall(l_setEnemyLimit, 24)
-    end
+    -- 4. Start BGM and mission start production
     if PLAY_WAP_BGM and l_requestEventBgm then
         l_requestEventBgm("music_wap_battle")
     end
@@ -1559,30 +1628,19 @@ def _load_preload_rows(
         for key in ("missionSound_wap001", "missionSound_wap002", "missionSound_wap003"):
             sound_rows.extend(tpl.get(key, []))
 
-    # Harvest full player/enemy Wanzer weapons, AI, infantry, tank, drone, and Boss Svarog rows
+    # Harvest Wanzer weapon assets & lightweight enemy AI Lua scripts only.
+    # (Do NOT inject incomplete human character/boss skeleton/motion packs across chapters.)
     unit_keywords = (
         "equip/wap",
         "railgun",
         "pilebunker",
         "aiscript/wap",
-        "aiscript/tank",
+        "aiscript/tank_lib",
         "aiscript/drone",
         "aiscript/squaddrone",
         "aiscript/heli",
         "aiscript/human_lib",
         "aiscript/squadcommon",
-        "aiscript/boss2",
-        "character/ene_normal",
-        "character/ene_elite",
-        "character/100_enemy",
-        "manmotionparam_100_enemy",
-        "man_melee_enemy",
-        "machinegun_enemy",
-        "shotgun_enemy",
-        "character/032_boss",
-        "manmotionparam_032_boss",
-        "man_melee_boss",
-        "drone_wreck",
     )
     for src_ch in (10, 130, 141):
         u_raw = _read_indexed_blob(index, f"asset/mission/pack/missionUnit{src_ch:03d}", DT2_H2)

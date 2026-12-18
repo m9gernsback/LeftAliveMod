@@ -114,6 +114,9 @@ void RenderWaveCombatHud() {
                                        ">> %s  (Deploying in %ds...)",
                                        st.wave_title.c_str(),
                                        std::max(0, st.countdown));
+                } else if (st.state == "BOOT" || st.state == "SPAWN_WAP") {
+                    ImGui::TextColored(ImVec4(0.45f, 0.90f, 1.0f, 1.0f),
+                                       ">> %s", st.wave_title.c_str());
                 } else if (st.state == "RESUPPLY") {
                     ImGui::TextColored(ImVec4(0.45f, 0.90f, 1.0f, 1.0f),
                                        ">> AIRDROPPING FRESH FULL-AMMO WANZER...");
@@ -361,7 +364,7 @@ static void RenderHangarTab() {
 
     if (mgr.IsLoaded()) {
         ImGui::TextColored(ImVec4(0.35f, 1.0f, 0.55f, 1.0f),
-                           "M4 Patch Active: %zu/16 maps (15 Wave-Ready) | 4x Resupply Slots | 3x Ammo | Map Redirect: %s",
+                           "M4 Patch Active: %zu/16 maps (15 Wave-Ready) | F9 Resupply | 3x Ammo | Map Redirect: %s",
                            mgr.GetTrackedSlotCount(),
                            mgr.HasMissionParamSlot() ? "READY" : "OFF");
     } else {

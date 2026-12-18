@@ -239,7 +239,10 @@ class TestM2PatchBuilder(unittest.TestCase):
                     off, sz = idx[(wap_h1, DT2_H2)]
                     f.seek(off)
                     dec = decode_dt2_blob(f.read(sz))
-                    # Verify all 4 rotating resupply slots (groups 900..903) exist with identical loadout
+                    # Verify safe single Mod Wanzer slot (ID strictly <= 9, total rows <= 10)
+                    all_ids = [r[0] for r in dec["rows"][1:] if r and isinstance(r[0], int)]
+                    self.assertLessEqual(max(all_ids), 9, f"Ch{ch:03d} playerWap ID exceeded engine max 9: {all_ids}")
+                    self.assertLessEqual(len(all_ids), 10, f"Ch{ch:03d} playerWap row count exceeded 10: {len(all_ids)}")
                     for slot_wid, slot_gid in get_resupply_slots(meta["mod_wap_id"]):
                         row = next(r for r in dec["rows"][1:] if r[0] == slot_wid)
                         self.assertEqual(row[2], "playerOldWAP")
@@ -258,6 +261,11 @@ class TestM2PatchBuilder(unittest.TestCase):
                         groups_present = {r[2] for r in ep_ch_dec["rows"][1:] if len(r) > 2}
                         for wgid in WAVE_GROUP_IDS:
                             self.assertIn(wgid, groups_present, f"Missing wave group {wgid} in Ch{ch:03d}")
+                        # Verify Ch130 Wave 1 infantry resolves to native ene_elite (not missing ene_normal)
+                        if ch == 130:
+                            w1_presets = [r[5] for r in ep_ch_dec["rows"][1:] if len(r) > 5 and r[2] == 9101]
+                            self.assertNotIn("ene_normal", w1_presets)
+                            self.assertIn("ene_elite", w1_presets)
                         # Verify Wave 5 has Boss Svarog (bossWAP_R on Ch130, bossWAP_B elsewhere)
                         w5_presets = [r[5] for r in ep_ch_dec["rows"][1:] if len(r) > 5 and r[2] == 9105]
                         expected_boss = "bossWAP_R" if ch == 130 else "bossWAP_B"
