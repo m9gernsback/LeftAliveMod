@@ -83,20 +83,22 @@ static constexpr WeaponOption kLeftShoulderWeapons[] = {
 };
 
 static constexpr MapOption kMapOptions[] = {
-    {10,  "Ch010 - Plaza of Prayer [New Game Entry]", true},
-    {30,  "Ch030 - Greater Mark Highway",             true},
-    {60,  "Ch060 - Behind the Office Building",       true},
-    {70,  "Ch070 - Harbor Administration Bureau",     true},
-    {80,  "Ch080 - Slum District: Area D-12",         true},
-    {90,  "Ch090 - West Jaana District",              true},
-    {100, "Ch100 - Alova Harbor: Warehouse 3",        true},
-    {110, "Ch110 - Harbor Residences",                true},
-    {120, "Ch120 - New Town: Side Street",            true},
-    {130, "Ch130 - New Town: Main Street [All Wanzers]", true},
-    {140, "Ch140 - Dostoevskaya Street",              true},
-    {20,  "Ch020 - Slum District: South Gate (M3)",   false},
-    {40,  "Ch040 - Repkin East Bank (M3)",            false},
-    {50,  "Ch050 - Varenye Street (M3)",              false},
+    {10,  "Ch010 - East Novo Slava: Plaza of Prayer (Default)",         true},
+    {20,  "Ch020 - Slum District: South Gate [M3 Walk->WAP]",           false},
+    {21,  "Ch021 - Slum District: War Zone (8 Enemy WAPs) [M3]",        false},
+    {30,  "Ch030 - Greater Mark Highway (4 WAPs + 4 Tanks)",            true},
+    {40,  "Ch040 - Repkin East Bank (5 WAPs + 6 Tanks) [M3]",           false},
+    {50,  "Ch050 - Varenye Street (2 Tanks + Helis) [M3]",              false},
+    {60,  "Ch060 - Behind the Office Building (9 WAPs + 7 Tanks)",      true},
+    {70,  "Ch070 - Alova Harbor: Admin Bureau (9 Enemy WAPs)",          true},
+    {80,  "Ch080 - Slum District: Area D-12 (4 WAPs + 4 Tanks)",        true},
+    {90,  "Ch090 - West Jaana District (2 Tanks + Infantry)",           true},
+    {100, "Ch100 - Alova Harbor: Warehouse 3 (10 Enemy WAPs)",          true},
+    {110, "Ch110 - Alova Harbor: Residences (8 WAPs + 4 Tanks)",        true},
+    {120, "Ch120 - New Town: Side Street (8 WAPs + 3 Tanks)",           true},
+    {130, "Ch130 - New Town: Main Street (13 WAPs + 9 Tanks)",          true},
+    {140, "Ch140 - New Town: Dostoevskaya St (6 Tanks + Helis)",        true},
+    {141, "Ch141 - Trispire Roof: Svarog Boss Arena [M3 Boss]",         false},
 };
 
 const WanzerPresetOption* GetWanzerPresets(size_t& count) {
@@ -139,6 +141,27 @@ const WanzerPresetOption& ModConfig::SelectedWanzer() const {
     return waps[idx];
 }
 
+const MapOption& ModConfig::SelectedMap() const {
+    size_t count = 0;
+    const auto* maps = GetMapOptions(count);
+    int idx = selected_map_idx;
+    if (idx < 0 || static_cast<size_t>(idx) >= count) {
+        idx = 0;
+    }
+    return maps[idx];
+}
+
+static int FindMapIndexByChapterId(int chapter_id) {
+    size_t count = 0;
+    const auto* maps = GetMapOptions(count);
+    for (size_t i = 0; i < count; ++i) {
+        if (maps[i].chapter_id == chapter_id) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
 static int FindPresetIndexById(const char* preset_id) {
     size_t count = 0;
     const auto* waps = GetWanzerPresets(count);
@@ -171,6 +194,9 @@ bool ModConfig::LoadFromDisk() {
         if (std::strcmp(k, "preset_id") == 0) {
             int idx = FindPresetIndexById(v);
             if (idx >= 0) selected_wanzer_idx = idx;
+        } else if (std::strcmp(k, "target_chapter") == 0) {
+            int idx = FindMapIndexByChapterId(std::atoi(v));
+            if (idx >= 0) selected_map_idx = idx;
         } else if (std::strcmp(k, "weapon_r_arm") == 0) {
             weapon_r_arm = std::atoi(v);
         } else if (std::strcmp(k, "weapon_l_arm") == 0) {
@@ -200,8 +226,8 @@ bool ModConfig::LoadFromDisk() {
         weapon_l_arm = 255;
     }
 
-    LOG_INFO("[Config] Loaded loadout.ini: preset=%s R_Arm=%d L_Arm=%d R_Shd=%d L_Shd=%d auto_board=%d no_save=%d",
-             SelectedWanzer().preset_id, weapon_r_arm, weapon_l_arm, weapon_r_shd, weapon_l_shd,
+    LOG_INFO("[Config] Loaded loadout.ini: map=Ch%03d preset=%s R_Arm=%d L_Arm=%d R_Shd=%d L_Shd=%d auto_board=%d no_save=%d",
+             SelectedMap().chapter_id, SelectedWanzer().preset_id, weapon_r_arm, weapon_l_arm, weapon_r_shd, weapon_l_shd,
              auto_board_on_start ? 1 : 0, disable_story_autosave ? 1 : 0);
     return true;
 }
@@ -214,6 +240,7 @@ bool ModConfig::SaveToDisk() const {
     std::wstring ini_path = mods_dir + L"\\loadout.ini";
     if (FILE* f = _wfopen(ini_path.c_str(), L"wb")) {
         std::fprintf(f,
+                     "target_chapter=%d\n"
                      "preset_id=%s\n"
                      "weapon_r_arm=%d\n"
                      "weapon_l_arm=%d\n"
@@ -221,6 +248,7 @@ bool ModConfig::SaveToDisk() const {
                      "weapon_l_shd=%d\n"
                      "auto_board=%d\n"
                      "disable_autosave=%d\n",
+                     SelectedMap().chapter_id,
                      SelectedWanzer().preset_id,
                      weapon_r_arm,
                      weapon_l_arm,

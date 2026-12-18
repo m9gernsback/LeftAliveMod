@@ -16,6 +16,7 @@
 namespace ui {
 
 static std::string g_ui_feedback;
+static std::string g_ui_hint;
 static bool g_ui_feedback_ok = true;
 
 void RenderStartupToast() {
@@ -26,13 +27,14 @@ void RenderStartupToast() {
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
         ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs;
     if (ImGui::Begin("##LeftAliveModToast", nullptr, flags)) {
-        ImGui::TextColored(ImVec4(0.4f, 0.95f, 1.0f, 1.0f), "LeftAliveMod v0.2 (M2)");
+        ImGui::TextColored(ImVec4(0.4f, 0.95f, 1.0f, 1.0f), "LeftAliveMod v0.3 (M3)");
         ImGui::SameLine();
         if (core::ModArchiveManager::Instance().IsLoaded()) {
-            ImGui::TextColored(ImVec4(0.35f, 1.0f, 0.55f, 1.0f), "[Patch Active]");
+            const auto& map = core::ModConfig::Instance().SelectedMap();
+            ImGui::TextColored(ImVec4(0.35f, 1.0f, 0.55f, 1.0f), "[Ch%03d Ready]", map.chapter_id);
             ImGui::SameLine();
         }
-        ImGui::TextDisabled("| Press F8 for Wanzer Hangar");
+        ImGui::TextDisabled("| Press F8 for Wanzer Hangar & Map Selector");
     }
     ImGui::End();
 }
@@ -65,10 +67,37 @@ static bool RenderWeaponCombo(const char* label,
     return changed;
 }
 
+static void SelectMapByChapterId(int chapter_id) {
+    size_t count = 0;
+    const auto* maps = core::GetMapOptions(count);
+    for (size_t i = 0; i < count; ++i) {
+        if (maps[i].chapter_id == chapter_id) {
+            core::ModConfig::Instance().selected_map_idx = static_cast<int>(i);
+            return;
+        }
+    }
+}
+
 static void ApplyAndReport() {
     auto res = core::ModArchiveManager::Instance().ApplyCurrentLoadout(true);
     g_ui_feedback_ok = res.ok;
     g_ui_feedback = res.message;
+
+    if (!res.ok) {
+        g_ui_hint = "Mod archive not loaded; check mods\\GxArchivedFile004.mod.dat.";
+    } else if (res.mission_param_ram_patched > 0) {
+        char buf[192] = {};
+        std::snprintf(buf, sizeof(buf),
+                      "Live RAM patched! Return to Title Menu and click 'New Game' to drop straight into Ch%03d.",
+                      res.target_chapter_id);
+        g_ui_hint = buf;
+    } else {
+        char buf[220] = {};
+        std::snprintf(buf, sizeof(buf),
+                      "Saved to disk & ReadFile overlay for Ch%03d. Click 'New Game' (if map stays old, relaunch once).",
+                      res.target_chapter_id);
+        g_ui_hint = buf;
+    }
 }
 
 static void RenderHangarTab() {
@@ -77,17 +106,58 @@ static void RenderHangarTab() {
 
     if (mgr.IsLoaded()) {
         ImGui::TextColored(ImVec4(0.35f, 1.0f, 0.55f, 1.0f),
-                           "M2 Patch Active: %zu Wanzer chapters ready (Ch010 New Game + Ch030/060~140)",
-                           mgr.GetTrackedSlotCount());
+                           "M3 Patch Active: %zu/16 chapters (11 Native + 5 Pedestrian->Wanzer) | Map Redirect: %s",
+                           mgr.GetTrackedSlotCount(),
+                           mgr.HasMissionParamSlot() ? "READY" : "OFF");
     } else {
         ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f),
-                           "M2 Patch Not Found: mods\\GxArchivedFile004.mod.dat missing!");
+                           "M3 Patch Not Found: mods\\GxArchivedFile004.mod.dat missing!");
     }
-    ImGui::TextDisabled("Tip: Configure chassis & weapons below, click Apply, then start New Game (Ch010) or load any Wanzer chapter.");
+    ImGui::TextDisabled("Pick ANY Battle Map + Wanzer + 4 Weapons -> Apply -> start via 'New Game' (story saves are protected).");
     ImGui::Separator();
 
-    // Quick Loadout Presets
-    ImGui::Text("Quick Presets:");
+    // 1. Battle Map / Chapter Selector (M3 Instant Map Launch)
+    size_t map_cnt = 0;
+    const auto* maps = core::GetMapOptions(map_cnt);
+    if (cfg.selected_map_idx < 0 || static_cast<size_t>(cfg.selected_map_idx) >= map_cnt) {
+        cfg.selected_map_idx = 0;
+    }
+    ImGui::TextColored(ImVec4(0.95f, 0.85f, 0.4f, 1.0f), "1. Battle Map (New Game Target):");
+    if (ImGui::BeginCombo("Target Chapter", maps[cfg.selected_map_idx].label)) {
+        for (size_t i = 0; i < map_cnt; ++i) {
+            bool sel = (static_cast<int>(i) == cfg.selected_map_idx);
+            if (ImGui::Selectable(maps[i].label, sel)) {
+                cfg.selected_map_idx = static_cast<int>(i);
+            }
+            if (sel) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::Text("Quick Maps:");
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Ch010 Plaza"))    { SelectMapByChapterId(10);  ApplyAndReport(); }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Ch021 Slum War")) { SelectMapByChapterId(21);  ApplyAndReport(); }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Ch040 Repkin"))   { SelectMapByChapterId(40);  ApplyAndReport(); }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Ch130 Main St"))  { SelectMapByChapterId(130); ApplyAndReport(); }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Ch141 Svarog"))   { SelectMapByChapterId(141); ApplyAndReport(); }
+
+    if (!maps[cfg.selected_map_idx].has_native_player_wap) {
+        ImGui::TextColored(ImVec4(0.55f, 0.90f, 1.0f, 1.0f),
+                           "  [M3 Cross-Map] Native pedestrian map upgraded with Wanzer spawn + full weapon/audio preloads!");
+    } else if (maps[cfg.selected_map_idx].chapter_id != 10) {
+        ImGui::TextDisabled("  [New Game Redirect] Start via Title -> New Game to jump directly into Ch%03d.",
+                            maps[cfg.selected_map_idx].chapter_id);
+    }
+
+    ImGui::Separator();
+
+    // 2. Quick Loadout Presets & Wanzer Frame Selector
+    ImGui::TextColored(ImVec4(0.95f, 0.85f, 0.4f, 1.0f), "2. Wanzer Frame & 4-Slot Armament:");
+    ImGui::Text("Quick Builds:");
     ImGui::SameLine();
     if (ImGui::SmallButton("Volk Balanced")) {
         cfg.selected_wanzer_idx = 0;  // Volk
@@ -125,9 +195,6 @@ static void RenderHangarTab() {
         ApplyAndReport();
     }
 
-    ImGui::Spacing();
-
-    // 1. Wanzer Preset selector
     size_t wap_cnt = 0;
     const auto* waps = core::GetWanzerPresets(wap_cnt);
     if (cfg.selected_wanzer_idx < 0 || static_cast<size_t>(cfg.selected_wanzer_idx) >= wap_cnt) {
@@ -147,8 +214,6 @@ static void RenderHangarTab() {
                         waps[cfg.selected_wanzer_idx].preset_id,
                         waps[cfg.selected_wanzer_idx].entity_id);
 
-    ImGui::Spacing();
-    ImGui::Text("4-Slot Armament Loadout (Validated against equipParam):");
     size_t rarm_cnt = 0, larm_cnt = 0, rshd_cnt = 0, lshd_cnt = 0;
     const auto* rarms = core::GetRightArmWeapons(rarm_cnt);
     const auto* larms = core::GetLeftArmWeapons(larm_cnt);
@@ -170,23 +235,29 @@ static void RenderHangarTab() {
     ImGui::Separator();
 
     ImGui::Checkbox("Auto-board Wanzer on mission start (l_rideWap)", &cfg.auto_board_on_start);
-    ImGui::Checkbox("Disable Story Auto-Save (Protect main save)", &cfg.disable_story_autosave);
+    ImGui::SameLine();
+    ImGui::Checkbox("Disable Story Auto-Save", &cfg.disable_story_autosave);
 
     ImGui::Spacing();
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.52f, 0.28f, 1.0f));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.20f, 0.65f, 0.35f, 1.0f));
-    if (ImGui::Button("Apply Loadout Now (Hot-Swap + Save)", ImVec2(320, 34))) {
+    if (ImGui::Button("Apply Map & Loadout Now (Hot-Swap + Save)", ImVec2(360, 34))) {
         ApplyAndReport();
     }
     ImGui::PopStyleColor(2);
 
     ImGui::SameLine();
-    ImGui::TextDisabled("Live ReadFile overlays: %zu", mgr.GetOverlayHitCount());
+    ImGui::TextDisabled("Overlays: %zu | RAM mp: %zu",
+                        mgr.GetOverlayHitCount(),
+                        mgr.GetLastRamMissionParamPatched());
 
     if (!g_ui_feedback.empty()) {
         ImGui::TextColored(
             g_ui_feedback_ok ? ImVec4(0.35f, 1.0f, 0.55f, 1.0f) : ImVec4(1.0f, 0.55f, 0.3f, 1.0f),
             "%s", g_ui_feedback.c_str());
+        if (!g_ui_hint.empty()) {
+            ImGui::TextWrapped("%s", g_ui_hint.c_str());
+        }
     } else {
         ImGui::TextDisabled("Status: %s", mgr.GetLastApplyStatus().c_str());
     }
@@ -196,15 +267,17 @@ static void RenderDiagnosticsTab() {
     auto& cfg = core::ModConfig::Instance();
     auto& mgr = core::ModArchiveManager::Instance();
 
-    ImGui::TextColored(ImVec4(0.4f, 0.9f, 1.0f, 1.0f), "File I/O, GDAT Redirect & Live Hot-Overlay");
+    ImGui::TextColored(ImVec4(0.4f, 0.9f, 1.0f, 1.0f), "File I/O, GDAT Redirect & Live Hot-Overlay [M3]");
     ImGui::Checkbox("Trace Game Resource Opens (CreateFileW/A)", &cfg.trace_file_io);
     ImGui::SameLine();
     ImGui::Checkbox("Redirect GxArchivedFile004.dat -> mods/", &cfg.enable_gdat_redirect);
-    ImGui::Text("Traced opens: %zu | Redirected: %zu | Mod004 ReadFile calls: %zu | Overlay hits: %zu",
+    ImGui::Text("Traced: %zu | Redirected: %zu | Mod004 Reads: %zu | Overlays: %zu | mp Reads: %zu | mp RAM: %zu",
                 hooks::GetTotalFileTraceCount(),
                 hooks::GetRedirectedFileCount(),
                 hooks::GetModArchiveReadCount(),
-                mgr.GetOverlayHitCount());
+                mgr.GetOverlayHitCount(),
+                mgr.GetMissionParamReadCount(),
+                mgr.GetLastRamMissionParamPatched());
 
     if (ImGui::BeginChild("FileTraceBox", ImVec2(0, 140), true)) {
         auto traces = hooks::GetRecentFileTraces();
@@ -279,11 +352,11 @@ static void RenderLogTab() {
 }
 
 void RenderModOverlay() {
-    ImGui::SetNextWindowSize(ImVec2(780, 580), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(800, 650), ImGuiCond_FirstUseEver);
     bool open = hooks::IsOverlayVisible();
-    if (ImGui::Begin("LeftAliveMod - Wanzer Free Battle [M2]", &open)) {
+    if (ImGui::Begin("LeftAliveMod - Wanzer Free Battle [M3]", &open)) {
         if (ImGui::BeginTabBar("MainTabs")) {
-            if (ImGui::BeginTabItem("Wanzer Hangar [M2]")) {
+            if (ImGui::BeginTabItem("Wanzer Hangar [M3]")) {
                 RenderHangarTab();
                 ImGui::EndTabItem();
             }

@@ -101,13 +101,16 @@ flowchart TB
 
 ---
 
-### M3：跨地图复用 — 让步行关卡也能开 Wanzer！
-- [ ] 逐一分析原版纯步行章节（`chapter010`, `020`, `021`, `040`, `050`, `060`, `080`, `090`, `100`, `110`, `120`, `140` 等）在加载 Wanzer 时的资源依赖：
-  - 逆向 `missionAsset%03d` 与 `missionUnit%03d` 的资源清单格式
-  - 为目标地图补充预加载 `wap001`~`wap003` 模型、动作控制器、粒子与音效组
-  - 为目标地图构建安全空旷的机甲出生坐标（避开室内低矮天花板与狭窄门洞）
-- [ ] 验证 `mapXXX_wap.nav` 在这些地图上对玩家和敌方 AI 机甲的寻路效果，筛选出首批 **6~10 张最适合机甲作战的高质量地图**并建立地图元数据表（名称、出生点列表、敌人刷新点列表、推荐规模）
-- [ ] 调研并实现**从标题界面直接跳转目标章节/地图**（Hook `StageTitle` / `StageChapterRetry` → `StageMission` 状态切换），彻底免去手动读档的麻烦
+### M3：跨地图复用 & 自由选图直达 — 全 16 章（含纯步行章）任意开 Wanzer！（已完成实机验收）
+- [x] 将 Wanzer 注入扩展至全部 **16 个主线章节**（11 个原生机甲章 + 5 个原生纯步行章 `Ch020`/`Ch021`/`Ch040`/`Ch050`/`Ch141`）：
+  - 解析 `chapterXXX_level` 二进制点位结构，定位 5 个纯步行章节室外玩家初始点（`pid=1`），合成标准 13 列定长 `playerWapPlacementData%03d`（`mod_wap_id=9, groupID=900`）
+  - 统一合并全套机甲武器/AI（含 `gatling001_l`）至 `missionUnit%03d`、`wap001~003` 音效至 `missionSound%03d`；`Ch141`（三尖塔塔顶）自动刷出最终 Boss `Svarog` (`bossWAP_B`)
+  - 确认全部 6 张主地图（`map010~map060`）均内置完整 `mapXXX_wap` 机甲导航网格
+- [x] 实现**标题界面免重启自由选图直达**：
+  - 将 `asset/mission/csv/missionParamData` 编码为定长未压缩 `BILZ flag=0` dt2，使 Row 1（`col[0]=10`, `New Game` 入口）的 22 列固定于 256 字节槽位（签名 `LAMOD_MP_ROW10:`）并由 C++ 运行时原地镜像至任意目标章节（`Ch010~Ch141`）
+  - 放宽 `MEM_PRIVATE` 数据堆扫描覆盖 Orochi 4 `TLSFAllocatorHeap`（不触碰任何 `MEM_IMAGE` 模块段，100% 免疫 Denuvo），实现 **109~312 ms 内零重启热更新内存中 `ResCsvParam` 缓存**（实机验证 `raw_sig_hits=1, dt2_patched=1`）
+  - 在 `F8` ImGui 界面（`LeftAliveMod v0.3 (M3)`）新增全 16 关目标地图下拉选择与 5 个快捷地图按钮（`Ch010 Plaza` / `Ch021 Slum War` / `Ch040 Repkin` / `Ch130 Main St` / `Ch141 Svarog`）
+- [x] **实机验收通过**：同一次游戏进程内免重启完成 `Ch120 → Ch010 → Ch141`（原版纯步行 Boss 关）跨图直达，机甲生成、武装、音效与 Boss 机 `Svarog` 加载全部正常
 
 **阶段验收标准**：玩家可从游戏标题界面直接打开模式选单，任意组合“地图 × Wanzer 型号 × 武器配置”一键出击，并在原版纯步行地图中正常驾驶机甲作战。
 

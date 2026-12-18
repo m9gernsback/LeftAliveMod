@@ -40,7 +40,7 @@ if (-not (Test-Path $ModsDir)) {
 
 if (-not $SkipM2Patch) {
     $GameResDir = [System.IO.Path]::GetFullPath((Join-Path $GameBinDir "..\..\resource\masterWin64"))
-    Write-Host "[LeftAliveMod] Building M2 GDAT override archive ($ModPatch)..." -ForegroundColor Cyan
+    Write-Host "[LeftAliveMod] Building M3 GDAT override archive (all 16 chapters) -> $ModPatch..." -ForegroundColor Cyan
     & python (Join-Path $RepoRoot "tools\build_m2_patch.py") --game-res $GameResDir --output $ModPatch
     if ($LASTEXITCODE -ne 0) {
         throw "build_m2_patch.py failed with exit code $LASTEXITCODE"
@@ -49,4 +49,4 @@ if (-not $SkipM2Patch) {
 
 Write-Host "[LeftAliveMod] Deployed: $TargetDll" -ForegroundColor Green
 Write-Host "[LeftAliveMod] Mods dir: $ModsDir" -ForegroundColor Cyan
-Write-Host "[LeftAliveMod] Launch LEFT ALIVE via Steam, press F8 in-game to customize Wanzer & weapons, then start New Game (Ch010) or load any Wanzer chapter." -ForegroundColor Cyan
+Write-Host "[LeftAliveMod] Launch LEFT ALIVE via Steam, press F8 to choose ANY chapter map (Ch010~Ch141) + Wanzer + 4 weapons, click Apply, then start via New Game." -ForegroundColor Cyan

@@ -7,11 +7,14 @@ from pathlib import Path
 
 from tools.build_m2_patch import (
     DEFAULT_GAME_RES,
+    MISSION_PARAM_ROW10_SIG,
     SUPPORTED_M2_CHAPTERS,
+    SUPPORTED_M3_CHAPTERS,
     VALID_WANZER_PRESETS,
     build_m2_patch,
     generate_m2_main_script,
     generate_m2_mission_script,
+    patch_mission_param_dt2,
     patch_player_wap_dt2,
 )
 from tools.dt2_tool import DT2_H2, decode_dt2_blob, decompress_dt2_blob
@@ -47,7 +50,17 @@ class TestM2PatchBuilder(unittest.TestCase):
             if h2 == DT2_H2:
                 entries_map[h1] = (off, sz)
 
-        for ch, base_id, mod_id in [(10, 0, 9), (30, 0, 9), (100, 2, 9), (130, 0, 2)]:
+        for ch, base_id, mod_id, spawn_pt in [
+            (10, 0, 9, None),
+            (20, None, 9, 1),
+            (21, None, 9, 1),
+            (30, 0, 9, None),
+            (40, None, 9, 1),
+            (50, None, 9, 1),
+            (100, 2, 9, None),
+            (130, 0, 2, None),
+            (141, None, 9, 1),
+        ]:
             path = f"asset/mission/csv/missionData{ch:03d}/playerWapPlacementData{ch:03d}"
             off, sz = entries_map[gdat_hash(path)]
             with open(arc3, "rb") as f:
@@ -64,7 +77,15 @@ class TestM2PatchBuilder(unittest.TestCase):
             for preset in VALID_WANZER_PRESETS:
                 for r_arm, l_arm, r_shd, l_shd in weapon_combos:
                     patched = patch_player_wap_dt2(
-                        raw, preset, r_arm, l_arm, r_shd, l_shd, base_wap_id=base_id, mod_wap_id=mod_id
+                        raw,
+                        preset,
+                        r_arm,
+                        l_arm,
+                        r_shd,
+                        l_shd,
+                        base_wap_id=base_id,
+                        mod_wap_id=mod_id,
+                        spawn_point_id=spawn_pt,
                     )
                     sizes.add(len(patched))
                     # Verify uncompressed BILZ flag=0 with exact size (zero trailing bytes)
@@ -77,6 +98,8 @@ class TestM2PatchBuilder(unittest.TestCase):
                     target_row = next(r for r in dec["rows"][1:] if r[0] == mod_id)
                     self.assertEqual(target_row[2], preset)
                     self.assertEqual(target_row[3], 900)
+                    if spawn_pt is not None:
+                        self.assertEqual(target_row[4], spawn_pt)
                     self.assertEqual(target_row[6], 1)
                     self.assertEqual(target_row[8:12], [r_arm, l_arm, r_shd, l_shd])
 
@@ -85,6 +108,51 @@ class TestM2PatchBuilder(unittest.TestCase):
                 1,
                 f"Ch{ch:03d} patched dt2 size varied across presets/weapons: {sizes}",
             )
+
+    @unittest.skipUnless(
+        (DEFAULT_GAME_RES / "GxArchivedFile003.dat").is_file(),
+        "Local LEFT ALIVE game archives not present",
+    )
+    def test_fixed_size_mission_param_row10_mirroring_all_16_chapters(self):
+        arc3 = DEFAULT_GAME_RES / "GxArchivedFile003.dat"
+        mp_h1 = gdat_hash("asset/mission/csv/missionParamData")
+        _, entries = iter_gdat_entries(str(arc3))
+        off, sz = next((o, s) for _, h1, h2, o, s in entries if h1 == mp_h1 and h2 == DT2_H2)
+        with open(arc3, "rb") as f:
+            f.seek(off)
+            raw_mp = f.read(sz)
+
+        orig_rows = decode_dt2_blob(raw_mp)["rows"]
+        orig_by_ch = {r[0]: r for r in orig_rows[1:] if r}
+        sizes = set()
+
+        all_chs = sorted(SUPPORTED_M3_CHAPTERS.keys())
+        self.assertEqual(len(all_chs), 16)
+        for target_ch in all_chs:
+            patched = patch_mission_param_dt2(raw_mp, all_chs, start_chapter=target_ch)
+            sizes.add(len(patched))
+            hdr, body, flag = decompress_dt2_blob(patched)
+            self.assertEqual(flag, 0)
+            self.assertEqual(len(patched), len(hdr) + 16 + len(body))
+
+            dec = decode_dt2_blob(patched)
+            self.assertEqual(dec["num_rows"], len(orig_rows))
+            r1 = dec["rows"][1]
+            expected = orig_by_ch[target_ch]
+            self.assertEqual(r1[0], 10)
+            self.assertEqual(r1[1], MISSION_PARAM_ROW10_SIG)
+            self.assertEqual(r1[2], target_ch)
+            self.assertEqual(r1[3], target_ch)
+            self.assertEqual(r1[4], expected[4])
+            self.assertEqual(r1[5], expected[5])
+            self.assertEqual(r1[6], expected[6])
+            self.assertEqual(r1[11], expected[11])
+            self.assertEqual(r1[14], expected[14])
+            self.assertEqual(r1[18], expected[18])
+            self.assertEqual(r1[19], expected[19])
+            self.assertEqual(r1[21], 0)
+
+        self.assertEqual(len(sizes), 1, f"missionParamData size varied across chapters: {sizes}")
 
     @unittest.skipUnless(
         (DEFAULT_GAME_RES / "GxArchivedFile004.dat").is_file(),

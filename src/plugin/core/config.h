@@ -47,6 +47,7 @@ struct ModConfig {
     bool LoadFromDisk();
     bool SaveToDisk() const;
     const WanzerPresetOption& SelectedWanzer() const;
+    const MapOption& SelectedMap() const;
 };
 
 const WanzerPresetOption* GetWanzerPresets(size_t& count);
