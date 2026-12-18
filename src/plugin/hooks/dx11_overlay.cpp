@@ -10,7 +10,9 @@
 
 #include <atomic>
 
+#include "core/config.h"
 #include "core/logger.h"
+#include "core/wave_bridge.h"
 #include "hooks/luajit_probe.h"
 #include "ui/mod_ui.h"
 
@@ -52,10 +54,27 @@ static void CreateRenderTarget(IDXGISwapChain* swapchain) {
 }
 
 static LRESULT CALLBACK Detour_WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    if (msg == WM_KEYDOWN && wParam == VK_F8) {
+    const bool is_fresh_keydown = (msg == WM_KEYDOWN) && (((lParam >> 30) & 1) == 0);
+    if (is_fresh_keydown && wParam == VK_F8) {
         bool next = !g_overlay_visible.load(std::memory_order_relaxed);
         g_overlay_visible.store(next, std::memory_order_relaxed);
         return 0;
+    }
+
+    // M4 Wave Skirmish combat hotkeys (active in-game without opening F8 menu)
+    if (is_fresh_keydown && !g_overlay_visible.load(std::memory_order_relaxed)) {
+        if (wParam == VK_F9) {
+            core::WaveBridge::Instance().SendCommand("RESUPPLY", "[F9] Deploying Fresh Resupply Wanzer...");
+            return 0;
+        }
+        if (wParam == VK_F10) {
+            core::WaveBridge::Instance().SendCommand("NEXT_WAVE", "[F10] Advancing to Next Wave...");
+            return 0;
+        }
+        if (wParam == VK_F11) {
+            core::WaveBridge::Instance().SendCommand("RESTART", "[F11] Restarting Wave Skirmish (Wave 1)...");
+            return 0;
+        }
     }
 
     if (g_overlay_visible.load(std::memory_order_relaxed)) {
@@ -136,19 +155,30 @@ static HRESULT WINAPI Detour_Present(IDXGISwapChain* swapchain, UINT sync_interv
     }
 
     if (g_imgui_initialized && g_rtv) {
-        const bool visible = g_overlay_visible.load(std::memory_order_relaxed);
-        const bool show_toast = !visible && (GetTickCount64() - g_first_frame_tick < 12000);
+        core::WaveBridge::Instance().PollStateIfDue();
+        const auto wave_st = core::WaveBridge::Instance().GetState();
+        std::string active_toast;
+        const bool has_cmd_toast = core::WaveBridge::Instance().GetActiveToast(active_toast);
 
-        if (visible || show_toast) {
+        const bool visible = g_overlay_visible.load(std::memory_order_relaxed);
+        const bool show_startup_toast = !visible && !wave_st.active &&
+                                        (GetTickCount64() - g_first_frame_tick < 12000);
+        const bool show_combat_hud =
+            (core::ModConfig::Instance().show_combat_hud && wave_st.active) || has_cmd_toast;
+
+        if (visible || show_startup_toast || show_combat_hud) {
             ImGui_ImplDX11_NewFrame();
             ImGui_ImplWin32_NewFrame();
             ImGui::NewFrame();
 
             ImGui::GetIO().MouseDrawCursor = visible;
 
+            if (show_combat_hud) {
+                ui::RenderWaveCombatHud();
+            }
             if (visible) {
                 ui::RenderModOverlay();
-            } else if (show_toast) {
+            } else if (show_startup_toast) {
                 ui::RenderStartupToast();
             }
 

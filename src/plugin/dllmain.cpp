@@ -9,6 +9,7 @@
 #include "core/config.h"
 #include "core/gdat_patcher.h"
 #include "core/logger.h"
+#include "core/wave_bridge.h"
 #include "hooks/dx11_overlay.h"
 #include "hooks/file_hook.h"
 #include "proxy/version_proxy.h"
@@ -49,11 +50,12 @@ DWORD WINAPI ModInitThread(LPVOID) {
 
     core::Logger::Instance().Init(cfg.game_bin_dir + L"\\LeftAliveMod.log");
     LOG_INFO("========================================================");
-    LOG_INFO("LeftAliveMod v0.3 (M3) loaded into PID=%lu", GetCurrentProcessId());
+    LOG_INFO("LeftAliveMod v0.4 (M4 Wave Skirmish) loaded into PID=%lu", GetCurrentProcessId());
     LOG_INFO("========================================================");
 
     // Load persisted Wanzer loadout & pre-index mods/GxArchivedFile004.mod.dat if present
     cfg.LoadFromDisk();
+    core::WaveBridge::Instance().Initialize(cfg.mods_dir);
     if (core::ModArchiveManager::Instance().Initialize(cfg.mods_dir + L"\\GxArchivedFile004.mod.dat")) {
         core::ModArchiveManager::Instance().ApplyCurrentLoadout(true, false);
     }

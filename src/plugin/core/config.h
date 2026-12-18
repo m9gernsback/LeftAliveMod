@@ -34,6 +34,13 @@ struct ModConfig {
     bool auto_board_on_start = true;
     bool disable_story_autosave = true;
 
+    // M4 Wave Skirmish Mode settings
+    bool wave_mode_enabled = true;
+    bool wave_endless_mode = true;
+    bool wave_auto_resupply = true;
+    bool wave_clear_vanilla = true;
+    bool show_combat_hud = true;
+
     // Diagnostics & Runtime Override controls
     bool trace_file_io = true;
     bool enable_gdat_redirect = true;

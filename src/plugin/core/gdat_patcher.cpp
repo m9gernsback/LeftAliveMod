@@ -377,6 +377,7 @@ bool PatchFixedSizePlayerWapBlob(
     int weapon_l_arm,
     int weapon_r_shd,
     int weapon_l_shd) {
+    (void)target_wap_id;  // M4 updates ALL LAMOD:-tagged rotating resupply slots (900..903)
     if (!preset_id || blob.size() < kDt2HeaderSize + kBilzHeaderSize + 16) {
         return false;
     }
@@ -396,8 +397,20 @@ bool PatchFixedSizePlayerWapBlob(
         return false;
     }
 
-    // Locate the target row whose col[0] == target_wap_id
-    uint32_t found_row = 0;
+    // Compute new complementary pad + preset lengths once
+    size_t preset_aligned = AlignedStrLen(preset_id);
+    if (preset_aligned >= kFixedPresetAndPadBytes) {
+        return false;
+    }
+    size_t pad_aligned = kFixedPresetAndPadBytes - preset_aligned;
+    if (pad_aligned < AlignedStrLen(kPadPrefix)) {
+        return false;
+    }
+
+    const int weapons[4] = {weapon_r_arm, weapon_l_arm, weapon_r_shd, weapon_l_shd};
+    size_t patched_rows = 0;
+
+    // Update every row bearing our fixed-size 48-byte LAMOD: signature (all 4 M4 resupply slots)
     for (uint32_t r = 1; r < num_rows; ++r) {
         uint8_t* desc = body + 8 + r * 8;
         uint32_t data_off = ReadU32LE(desc);
@@ -408,103 +421,68 @@ bool PatchFixedSizePlayerWapBlob(
         if (col_cnt < 12 || meta_off + col_cnt * 2u > uncomp_sz) {
             continue;
         }
-        uint16_t tag0 = ReadU16LE(body + meta_off);
-        uint8_t dt0 = static_cast<uint8_t>((tag0 >> 12) & 0xFu);
-        uint32_t pos0 = data_off + (tag0 & 0xFFFu);
-        int id_val = -1;
-        if (dt0 == 5 && pos0 + 1 <= uncomp_sz) {
-            id_val = body[pos0];
-        } else if (dt0 == 6 && pos0 + 2 <= uncomp_sz) {
-            id_val = static_cast<int16_t>(ReadU16LE(body + pos0));
-        } else if (dt0 == 2 && pos0 + 4 <= uncomp_sz) {
-            id_val = static_cast<int32_t>(ReadU32LE(body + pos0));
+
+        uint16_t tag1 = ReadU16LE(body + meta_off + 2);
+        uint16_t tag2 = ReadU16LE(body + meta_off + 4);
+        uint16_t tag3 = ReadU16LE(body + meta_off + 6);
+        if (((tag1 >> 12) & 0xFu) != 0 || ((tag2 >> 12) & 0xFu) != 0) {
+            continue;
         }
-        if (id_val == target_wap_id) {
-            found_row = r;
-            break;
+        uint32_t rel1 = tag1 & 0xFFFu;
+        uint32_t rel3 = tag3 & 0xFFFu;
+        if (rel3 < rel1 || (rel3 - rel1) != kFixedPresetAndPadBytes) {
+            continue;
         }
-    }
-    if (found_row == 0) {
-        return false;
-    }
-
-    uint8_t* desc = body + 8 + found_row * 8;
-    uint32_t data_off = ReadU32LE(desc);
-    uint8_t col_cnt = desc[4];
-    uint32_t meta_off = static_cast<uint32_t>(desc[5]) |
-                        (static_cast<uint32_t>(desc[6]) << 8) |
-                        (static_cast<uint32_t>(desc[7]) << 16);
-    if (col_cnt < 12) {
-        return false;
-    }
-
-    // Validate col[1] (LAMOD: pad string) and col[2] (preset_id) occupy exact 48-byte span
-    uint16_t tag1 = ReadU16LE(body + meta_off + 2);
-    uint16_t tag2 = ReadU16LE(body + meta_off + 4);
-    uint16_t tag3 = ReadU16LE(body + meta_off + 6);
-    if (((tag1 >> 12) & 0xFu) != 0 || ((tag2 >> 12) & 0xFu) != 0) {
-        return false;
-    }
-    uint32_t rel1 = tag1 & 0xFFFu;
-    uint32_t rel3 = tag3 & 0xFFFu;
-    if (rel3 < rel1 || (rel3 - rel1) != kFixedPresetAndPadBytes) {
-        return false;
-    }
-    if (data_off + rel1 + kFixedPresetAndPadBytes > uncomp_sz) {
-        return false;
-    }
-    if (std::memcmp(body + data_off + rel1, kPadPrefix, sizeof(kPadPrefix) - 1) != 0) {
-        return false;
-    }
-
-    // Validate weapon slots col[8..11] are all dtype=6 (int16)
-    const int weapons[4] = {weapon_r_arm, weapon_l_arm, weapon_r_shd, weapon_l_shd};
-    uint32_t weapon_offsets[4] = {};
-    for (int i = 0; i < 4; ++i) {
-        uint16_t tag = ReadU16LE(body + meta_off + (8 + i) * 2);
-        if (((tag >> 12) & 0xFu) != 6) {
-            return false;
+        if (data_off + rel1 + kFixedPresetAndPadBytes > uncomp_sz) {
+            continue;
         }
-        uint32_t pos = data_off + (tag & 0xFFFu);
-        if (pos + 2 > uncomp_sz) {
-            return false;
+        if (std::memcmp(body + data_off + rel1, kPadPrefix, sizeof(kPadPrefix) - 1) != 0) {
+            continue;
         }
-        weapon_offsets[i] = pos;
+
+        uint32_t weapon_offsets[4] = {};
+        bool weapons_ok = true;
+        for (int i = 0; i < 4; ++i) {
+            uint16_t tag = ReadU16LE(body + meta_off + (8 + i) * 2);
+            if (((tag >> 12) & 0xFu) != 6) {
+                weapons_ok = false;
+                break;
+            }
+            uint32_t pos = data_off + (tag & 0xFFFu);
+            if (pos + 2 > uncomp_sz) {
+                weapons_ok = false;
+                break;
+            }
+            weapon_offsets[i] = pos;
+        }
+        if (!weapons_ok) {
+            continue;
+        }
+
+        // Rewrite [rel1 .. rel1 + 48) in place
+        uint8_t* span = body + data_off + rel1;
+        std::memset(span, 0, kFixedPresetAndPadBytes);
+        size_t prefix_len = sizeof(kPadPrefix) - 1;
+        std::memcpy(span, kPadPrefix, prefix_len);
+        size_t spaces = (pad_aligned - 1) - prefix_len;
+        if (spaces > 0) {
+            std::memset(span + prefix_len, ' ', spaces);
+        }
+        span[pad_aligned - 1] = '\0';
+        std::memcpy(span + pad_aligned, preset_id, std::strlen(preset_id) + 1);
+
+        // Update col[2] meta tag relative offset (col[3..end] remain unchanged!)
+        uint16_t new_tag2 = static_cast<uint16_t>((rel1 + pad_aligned) & 0xFFFu);
+        WriteU16LE(body + meta_off + 4, new_tag2);
+
+        // Rewrite 4 weapon IDs as int16 little-endian
+        for (int i = 0; i < 4; ++i) {
+            WriteU16LE(body + weapon_offsets[i], static_cast<uint16_t>(static_cast<int16_t>(weapons[i])));
+        }
+        ++patched_rows;
     }
 
-    // Compute new complementary pad + preset lengths
-    size_t preset_aligned = AlignedStrLen(preset_id);
-    if (preset_aligned >= kFixedPresetAndPadBytes) {
-        return false;
-    }
-    size_t pad_aligned = kFixedPresetAndPadBytes - preset_aligned;
-    if (pad_aligned < AlignedStrLen(kPadPrefix)) {
-        return false;
-    }
-
-    // Rewrite [rel1 .. rel1 + 48) in place
-    uint8_t* span = body + data_off + rel1;
-    std::memset(span, 0, kFixedPresetAndPadBytes);
-    size_t prefix_len = sizeof(kPadPrefix) - 1;
-    std::memcpy(span, kPadPrefix, prefix_len);
-    size_t spaces = (pad_aligned - 1) - prefix_len;
-    if (spaces > 0) {
-        std::memset(span + prefix_len, ' ', spaces);
-    }
-    span[pad_aligned - 1] = '\0';
-
-    std::memcpy(span + pad_aligned, preset_id, std::strlen(preset_id) + 1);
-
-    // Update col[2] meta tag relative offset (col[3..end] remain unchanged!)
-    uint16_t new_tag2 = static_cast<uint16_t>((rel1 + pad_aligned) & 0xFFFu);
-    WriteU16LE(body + meta_off + 4, new_tag2);
-
-    // Rewrite 4 weapon IDs as int16 little-endian
-    for (int i = 0; i < 4; ++i) {
-        WriteU16LE(body + weapon_offsets[i], static_cast<uint16_t>(static_cast<int16_t>(weapons[i])));
-    }
-
-    return true;
+    return patched_rows > 0;
 }
 
 bool PatchFixedSizeMissionParamBlob(std::vector<uint8_t>& blob, int target_chapter_id) {

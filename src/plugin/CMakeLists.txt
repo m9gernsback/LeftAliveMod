@@ -55,6 +55,8 @@ add_library(version SHARED
     core/config.cpp
     core/gdat_patcher.h
     core/gdat_patcher.cpp
+    core/wave_bridge.h
+    core/wave_bridge.cpp
     core/mem_scanner.h
     core/mem_scanner.cpp
     hooks/dx11_overlay.h

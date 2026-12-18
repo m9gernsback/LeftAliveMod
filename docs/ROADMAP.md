@@ -116,14 +116,25 @@ flowchart TB
 
 ---
 
-### M4：完整战斗模式玩法循环与体验打磨
-- [ ] 编写 `mods/wanzer_mode/battle_controller.lua` 战斗模式控制器：
-  - **波次系统（Wave Mode）**：动态调用 `l_addEnemyGroup` / `l_requestHeliRapeling` 投放步兵、无人机、敌方 Wanzer、坦克、直升机与 Boss 机 `Svarog`（`wap004`）
-  - **战斗 HUD（ImGui + 原生 HUD 融合）**：显示当前波次、剩余敌人数、击杀数、计时器与快捷重开/换机按钮
-  - **补给与平衡调整**：解决原版机甲“弹药打空只能弃枪”导致长局不可持续的问题（提供波次间弹药补给/耐久修复或可选的“重装街机模式”参数）
-  - **自由沙盒模式（Sandbox）**：支持一键刷新指定类型敌军（敌方 Wanzer / 坦克 / 直升机 / Svarog）、随时传送回出生点、切换机体
-- [ ] 完善武器中文/英文名称映射表（从原版多语言 `dt2` 文本表自动提取）
-- [ ] 打包发布脚本与使用说明（一键部署到游戏目录 + 安全卸载脚本）
+### M4：完整战斗模式玩法循环与体验打磨（Wave Skirmish — 已实现并部署，待实机验收）
+- [x] **波次歼灭模式（Wave Skirmish）**：
+  - 为全部 **15 张战斗章节地图**（Ch010 / Ch021 / Ch030~Ch141，不含 0 敌人点位的 Ch020）向 `enemyPlacementData%03d` 注入 5 个递增难度波次组（`groupID = 9101..9105`）：
+    - **Wave 1 (`9101`) — Recon Vanguard**：突击步兵 + 精英兵 + 攻击无人机
+    - **Wave 2 (`9102`) — Armored Column**：主战坦克 (`tank01`) + 反装甲精英小队
+    - **Wave 3 (`9103`) — Wanzer Squadron**：敌方 Wanzer 编队 (`enemyWAP_G` + `enemyWAP_B`) + 护卫兵
+    - **Wave 4 (`9104`) — Heavy Assault Force**：重装敌方 Wanzer (`enemyWAP` + `enemyWAP_B`) + 双坦克 + 无人机
+    - **Wave 5 (`9105`) — Boss: Svarog**：最终 Boss 机甲 `Svarog`（Ch130 为 `bossWAP_R` 红机，其余章节为 `bossWAP_B` 黑机）+ 护卫 Wanzer
+  - 统一合并全部敌方 AI、模型与载具/Boss 音效（`wap004_anim`, `wap002/003_anim_enemy`, `vehicle_tank`, `vehicle_drone`）至全 16 章 `missionUnit%03d` / `missionSound%03d`
+  - 在 `MAIN_%03d_0000` 实现完整波次状态机：自动清理原图杂兵、强制全员接敌（每 8s 防脱战续接敌）、逐敌死亡检测 + `l_getGroupEnemyNum` 防卡波保护、波次间休整倒计时、以及通关 Wave 5 后 **Endless 无尽循环** / **Victory 结算**
+- [x] **长局续航与补给循环**：
+  - 每章注入 **4 个定长轮换补给槽位**（`groupID = 900..903`），支持波次间自动空降或随时按 **`F9`** 原地无缝换上满血满弹新 Wanzer，且 C++ `gdat_patcher` 一次同步热更全部 4 槽武装
+  - 在 `asset/csv/equipParam` 中为全部 19 种标准玩家机甲武器提供 **3× 弹药扩容**（默认启用）与低弹药实时检测告警
+- [x] **常驻战术战斗 HUD & 实时指令联动（Lua ↔ C++ IPC）**：
+  - 新增 `core/wave_bridge.cpp` 实现零 Denuvo 风险双向文件 IPC（`mods/wave_state.txt` + `mods/wave_cmd.txt`）
+  - 屏幕顶部居中渲染零输入拦截的战术 HUD（波次、Cycle、剩余敌人数进度条、总击杀、计时器、**Svarog Boss 专属血条**、低弹药警报、快捷键回执 Toast）
+  - 接入实战热键（`F9` 补给机甲 / `F10` 下一波 / `F11` 重开 Wave 1）与 F8 专属 **Wave Skirmish [M4]** 控制台（含一键召唤 Boss Svarog、清空敌军、实时模式参数同步与 5 波编成表）
+- [ ] **实机验收**：在 Steam 正版游戏中验证波次推进、Svarog Boss 血条、`F9/F10/F11` 热键与 4 槽轮换补给循环
+- [ ] *(后续打磨)* 完善武器中文/英文名称映射表（从原版多语言 `dt2` 文本表自动提取）与发行压缩包脚本
 
 **阶段验收标准**：形成一个完整可玩的“机甲自由战斗模式”闭环，支持多机体、多武装、多地图、多波次与 Boss 战，稳定可复玩。
 

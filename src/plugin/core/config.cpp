@@ -209,6 +209,16 @@ bool ModConfig::LoadFromDisk() {
             auto_board_on_start = (std::atoi(v) != 0);
         } else if (std::strcmp(k, "disable_autosave") == 0) {
             disable_story_autosave = (std::atoi(v) != 0);
+        } else if (std::strcmp(k, "wave_mode") == 0) {
+            wave_mode_enabled = (std::atoi(v) != 0);
+        } else if (std::strcmp(k, "wave_endless") == 0) {
+            wave_endless_mode = (std::atoi(v) != 0);
+        } else if (std::strcmp(k, "wave_auto_resupply") == 0) {
+            wave_auto_resupply = (std::atoi(v) != 0);
+        } else if (std::strcmp(k, "wave_clear_vanilla") == 0) {
+            wave_clear_vanilla = (std::atoi(v) != 0);
+        } else if (std::strcmp(k, "show_combat_hud") == 0) {
+            show_combat_hud = (std::atoi(v) != 0);
         }
     }
     std::fclose(f);
@@ -247,7 +257,12 @@ bool ModConfig::SaveToDisk() const {
                      "weapon_r_shd=%d\n"
                      "weapon_l_shd=%d\n"
                      "auto_board=%d\n"
-                     "disable_autosave=%d\n",
+                     "disable_autosave=%d\n"
+                     "wave_mode=%d\n"
+                     "wave_endless=%d\n"
+                     "wave_auto_resupply=%d\n"
+                     "wave_clear_vanilla=%d\n"
+                     "show_combat_hud=%d\n",
                      SelectedMap().chapter_id,
                      SelectedWanzer().preset_id,
                      weapon_r_arm,
@@ -255,20 +270,33 @@ bool ModConfig::SaveToDisk() const {
                      weapon_r_shd,
                      weapon_l_shd,
                      auto_board_on_start ? 1 : 0,
-                     disable_story_autosave ? 1 : 0);
+                     disable_story_autosave ? 1 : 0,
+                     wave_mode_enabled ? 1 : 0,
+                     wave_endless_mode ? 1 : 0,
+                     wave_auto_resupply ? 1 : 0,
+                     wave_clear_vanilla ? 1 : 0,
+                     show_combat_hud ? 1 : 0);
         std::fclose(f);
     } else {
         return false;
     }
 
-    // 2. Companion runtime flags read by Lua MISSION_%03d_0000 scripts if io.open is available
+    // 2. Companion runtime flags read by Lua MAIN_%03d_0000 Wave Skirmish controller
     std::wstring cfg_path = mods_dir + L"\\wanzer_runtime.cfg";
     if (FILE* f = _wfopen(cfg_path.c_str(), L"wb")) {
         std::fprintf(f,
                      "auto_board=%d\n"
-                     "disable_autosave=%d\n",
+                     "disable_autosave=%d\n"
+                     "game_mode=%s\n"
+                     "endless_mode=%d\n"
+                     "auto_resupply=%d\n"
+                     "clear_vanilla=%d\n",
                      auto_board_on_start ? 1 : 0,
-                     disable_story_autosave ? 1 : 0);
+                     disable_story_autosave ? 1 : 0,
+                     wave_mode_enabled ? "wave" : "free",
+                     wave_endless_mode ? 1 : 0,
+                     wave_auto_resupply ? 1 : 0,
+                     wave_clear_vanilla ? 1 : 0);
         std::fclose(f);
     }
     return true;

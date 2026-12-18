@@ -8,12 +8,16 @@ from pathlib import Path
 from tools.build_m2_patch import (
     DEFAULT_GAME_RES,
     MISSION_PARAM_ROW10_SIG,
+    MOD_WAP_RESUPPLY_GROUPS,
     SUPPORTED_M2_CHAPTERS,
     SUPPORTED_M3_CHAPTERS,
     VALID_WANZER_PRESETS,
+    WAVE_GROUP_IDS,
     build_m2_patch,
     generate_m2_main_script,
     generate_m2_mission_script,
+    get_resupply_slots,
+    patch_enemy_placement_dt2,
     patch_mission_param_dt2,
     patch_player_wap_dt2,
 )
@@ -179,7 +183,7 @@ class TestM2PatchBuilder(unittest.TestCase):
             count, entries = iter_gdat_entries(str(out_dat))
             self.assertGreater(count, 1852)
             idx = {(h1, h2): (off, sz) for _, h1, h2, off, sz in entries}
-            # Verify equipParam unlocks Railgun (5200) col[54] -> 1 for all frames
+            # Verify equipParam unlocks Railgun (5200) col[54] -> 1 & scales ammo 3x
             ep_h1 = gdat_hash("asset/csv/equipParam")
             self.assertIn((ep_h1, DT2_H2), idx)
             off, sz = idx[(ep_h1, DT2_H2)]
@@ -188,8 +192,11 @@ class TestM2PatchBuilder(unittest.TestCase):
                 ep_dec = decode_dt2_blob(f.read(sz))
                 rg_row = next(r for r in ep_dec["rows"][1:] if r and r[0] == 5200)
                 self.assertEqual(rg_row[54], 1)
+                self.assertEqual(rg_row[14], 24)  # 8 * 3
+                mg_row = next(r for r in ep_dec["rows"][1:] if r and r[0] == 5010)
+                self.assertEqual(mg_row[14], 1800)  # 600 * 3
 
-            # Verify missionUnit010 includes gatling001_l preload
+            # Verify missionUnit010 includes gatling001_l and Boss Svarog AI preloads
             u010_h1 = gdat_hash("asset/mission/pack/missionUnit010")
             self.assertIn((u010_h1, DT2_H2), idx)
             off, sz = idx[(u010_h1, DT2_H2)]
@@ -197,6 +204,20 @@ class TestM2PatchBuilder(unittest.TestCase):
                 f.seek(off)
                 u010_paths = {r[0] for r in decode_dt2_blob(f.read(sz))["rows"] if r and isinstance(r[0], str)}
                 self.assertIn("asset/model/equip/wap/gatling001_l/gatling001_l_l0_header", u010_paths)
+                self.assertIn("asset/aiscript/wap_boss2", u010_paths)
+                self.assertIn("asset/aiscript/tank_lib", u010_paths)
+
+            # Verify missionSound010 includes Boss Svarog (wap004) sounds
+            s010_h1 = gdat_hash("asset/mission/pack/missionSound010")
+            self.assertIn((s010_h1, DT2_H2), idx)
+            off, sz = idx[(s010_h1, DT2_H2)]
+            with open(out_dat, "rb") as f:
+                f.seek(off)
+                s010_paths = {r[0] for r in decode_dt2_blob(f.read(sz))["rows"] if r and isinstance(r[0], str)}
+                self.assertIn("asset/sound/wap004_anim/wap004_anim_footsteps", s010_paths)
+
+            # Verify 15/16 chapters (all except empty Ch020) have 5 M4 Wave Skirmish groups
+            self.assertEqual(manifest["wave_ready_chapters"], 15)
 
             # Verify missionParamData col[21] == 0 for all M2 chapters
             mp_h1 = gdat_hash("asset/mission/csv/missionParamData")
@@ -218,10 +239,29 @@ class TestM2PatchBuilder(unittest.TestCase):
                     off, sz = idx[(wap_h1, DT2_H2)]
                     f.seek(off)
                     dec = decode_dt2_blob(f.read(sz))
-                    row = next(r for r in dec["rows"][1:] if r[0] == meta["mod_wap_id"])
-                    self.assertEqual(row[2], "playerOldWAP")
-                    self.assertEqual(row[3], 900)
-                    self.assertEqual(row[8:12], [5030, 5410, 5200, 5100])
+                    # Verify all 4 rotating resupply slots (groups 900..903) exist with identical loadout
+                    for slot_wid, slot_gid in get_resupply_slots(meta["mod_wap_id"]):
+                        row = next(r for r in dec["rows"][1:] if r[0] == slot_wid)
+                        self.assertEqual(row[2], "playerOldWAP")
+                        self.assertEqual(row[3], slot_gid)
+                        self.assertEqual(row[8:12], [5030, 5410, 5200, 5100])
+
+                    # Verify Wave Skirmish enemyPlacementData%03d for all 15 enemy-bearing chapters
+                    if ch != 20:
+                        ep_ch_h1 = gdat_hash(
+                            f"asset/mission/csv/missionData{ch:03d}/enemyPlacementData{ch:03d}"
+                        )
+                        self.assertIn((ep_ch_h1, DT2_H2), idx)
+                        off, sz = idx[(ep_ch_h1, DT2_H2)]
+                        f.seek(off)
+                        ep_ch_dec = decode_dt2_blob(f.read(sz))
+                        groups_present = {r[2] for r in ep_ch_dec["rows"][1:] if len(r) > 2}
+                        for wgid in WAVE_GROUP_IDS:
+                            self.assertIn(wgid, groups_present, f"Missing wave group {wgid} in Ch{ch:03d}")
+                        # Verify Wave 5 has Boss Svarog (bossWAP_R on Ch130, bossWAP_B elsewhere)
+                        w5_presets = [r[5] for r in ep_ch_dec["rows"][1:] if len(r) > 5 and r[2] == 9105]
+                        expected_boss = "bossWAP_R" if ch == 130 else "bossWAP_B"
+                        self.assertIn(expected_boss, w5_presets)
 
                     for pref in ("PROGRESS", "MISSION", "MAIN"):
                         sc_h1 = gdat_hash(f"asset/mission/event/chapter{ch:03d}/{pref}_{ch:03d}_0000")
