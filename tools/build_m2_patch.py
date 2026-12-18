@@ -1090,27 +1090,9 @@ local function readLatestCommand(consumeOnly)
     return nil
 end
 
-local function checkAmmoLow()
-    if not l_isExistRemainingBulletsPlayerWap then
-        return 0
-    end
-    local wid = st.cur_wap_id
-    local okR, hasR = pcall(l_isExistRemainingBulletsPlayerWap, wid, common.EQUIP_WAP_SLOT_RIGHT_ARM)
-    local okL, hasL = pcall(l_isExistRemainingBulletsPlayerWap, wid, common.EQUIP_WAP_SLOT_LEFT_ARM)
-    local okRS, hasRS = pcall(l_isExistRemainingBulletsPlayerWap, wid, common.EQUIP_WAP_SLOT_RIGHT_SHOULDER)
-    local okLS, hasLS = pcall(l_isExistRemainingBulletsPlayerWap, wid, common.EQUIP_WAP_SLOT_LEFT_SHOULDER)
-    if okR and not hasR then
-        if (not okL or not hasL) and (not okRS or not hasRS) and (not okLS or not hasLS) then
-            return 2
-        end
-        return 1
-    end
-    return 0
-end
-
 local function writeHudState()
     st.seq = st.seq + 1
-    st.ammo_low = checkAmmoLow()
+    st.ammo_low = 0
     if st.start_time > 0 then
         local t = nowSec()
         if t >= st.start_time then
@@ -1183,9 +1165,6 @@ local function resupplyWanzer()
     local nextIdx = (st.slot_idx % #RESUPPLY_SLOTS) + 1
     spawnAndBoardSlot(nextIdx, true)
     st.resupply_count = st.resupply_count + 1
-    if l_playSe then
-        pcall(l_playSe, "UI_drone_alarm", 0)
-    end
     st.state = prevState
     writeHudState()
 end
@@ -1325,10 +1304,6 @@ local function runCountdown(stateLabel, titleLabel, seconds)
 end
 
 local function runWaveSkirmishLoop()
-    if cfg.clear_vanilla and l_killEnemyGroup then
-        l_killEnemyGroup(0)
-    end
-
     local waveIdx = 1
     local jumpTarget = nil
     st.cycle = 1
@@ -1517,14 +1492,12 @@ local function runFreeRoamLoop()
             return
         elseif cmd == "SPAWN_BOSS" and HAS_WAVES then
             cfg.game_mode = "wave"
-            if cfg.clear_vanilla and l_killEnemyGroup then l_killEnemyGroup(0) end
             st.start_time = nowSec()
             spawnWave(#WAVES)
             runWaveSkirmishLoop()
             return
         elseif cmd == "CLEAR_ENEMIES" then
             clearAllWaveEnemies()
-            if l_killEnemyGroup then l_killEnemyGroup(0) end
         elseif cmd == "RELOAD_CFG" then
             readRuntimeConfig()
         end
