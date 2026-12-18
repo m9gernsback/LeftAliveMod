@@ -20,6 +20,56 @@ HMODULE g_self_module = nullptr;
 HANDLE g_init_thread = nullptr;
 std::atomic<bool> g_shutting_down{false};
 std::atomic<bool> g_hooks_active{false};
+LPTOP_LEVEL_EXCEPTION_FILTER g_prev_ex_filter = nullptr;
+
+LONG WINAPI ModUnhandledExceptionFilter(EXCEPTION_POINTERS* ep) {
+    if (ep && ep->ExceptionRecord && ep->ContextRecord) {
+        const auto* er = ep->ExceptionRecord;
+        const auto* ctx = ep->ContextRecord;
+        uintptr_t exe_base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+        uintptr_t rip = static_cast<uintptr_t>(ctx->Rip);
+        uintptr_t rva = (rip >= exe_base) ? (rip - exe_base) : 0;
+        uintptr_t access_op = (er->NumberParameters >= 1) ? static_cast<uintptr_t>(er->ExceptionInformation[0]) : 0;
+        uintptr_t access_addr = (er->NumberParameters >= 2) ? static_cast<uintptr_t>(er->ExceptionInformation[1]) : 0;
+
+        LOG_ERROR("================ UNHANDLED CRASH CAPTURED ================");
+        LOG_ERROR("Code=0x%08lx RIP=0x%016llx (exe+0x%llx) Op=%llu FaultAddr=0x%016llx",
+                  static_cast<unsigned long>(er->ExceptionCode),
+                  static_cast<unsigned long long>(rip),
+                  static_cast<unsigned long long>(rva),
+                  static_cast<unsigned long long>(access_op),
+                  static_cast<unsigned long long>(access_addr));
+        LOG_ERROR("RAX=0x%016llx RBX=0x%016llx RCX=0x%016llx RDX=0x%016llx",
+                  static_cast<unsigned long long>(ctx->Rax),
+                  static_cast<unsigned long long>(ctx->Rbx),
+                  static_cast<unsigned long long>(ctx->Rcx),
+                  static_cast<unsigned long long>(ctx->Rdx));
+        LOG_ERROR("RSI=0x%016llx RDI=0x%016llx RSP=0x%016llx RBP=0x%016llx",
+                  static_cast<unsigned long long>(ctx->Rsi),
+                  static_cast<unsigned long long>(ctx->Rdi),
+                  static_cast<unsigned long long>(ctx->Rsp),
+                  static_cast<unsigned long long>(ctx->Rbp));
+        LOG_ERROR("R8 =0x%016llx R9 =0x%016llx R10=0x%016llx R11=0x%016llx",
+                  static_cast<unsigned long long>(ctx->R8),
+                  static_cast<unsigned long long>(ctx->R9),
+                  static_cast<unsigned long long>(ctx->R10),
+                  static_cast<unsigned long long>(ctx->R11));
+
+        // Scan top 64 qwords on stack for return addresses inside LEFTALIVE.exe
+        const uint64_t* sp = reinterpret_cast<const uint64_t*>(ctx->Rsp);
+        int found = 0;
+        for (int i = 0; i < 64 && found < 12; ++i) {
+            uint64_t val = sp[i];
+            if (val >= exe_base && val < exe_base + 0x18100000ull) {
+                LOG_ERROR("  Stack[+0x%03x] -> exe+0x%08llx",
+                          i * 8, static_cast<unsigned long long>(val - exe_base));
+                ++found;
+            }
+        }
+        core::Logger::Instance().Shutdown();
+    }
+    return g_prev_ex_filter ? g_prev_ex_filter(ep) : EXCEPTION_CONTINUE_SEARCH;
+}
 
 std::wstring GetModuleDir(HMODULE mod) {
     wchar_t buf[MAX_PATH] = {};
@@ -49,6 +99,7 @@ DWORD WINAPI ModInitThread(LPVOID) {
     cfg.mods_dir = cfg.game_bin_dir + L"\\mods";
 
     core::Logger::Instance().Init(cfg.game_bin_dir + L"\\LeftAliveMod.log");
+    g_prev_ex_filter = SetUnhandledExceptionFilter(ModUnhandledExceptionFilter);
     LOG_INFO("========================================================");
     LOG_INFO("LeftAliveMod v0.4 (M4 Wave Skirmish) loaded into PID=%lu", GetCurrentProcessId());
     LOG_INFO("========================================================");

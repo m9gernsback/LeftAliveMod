@@ -167,9 +167,66 @@ void WaveBridge::PollStateIfDue() {
         }
         parsed.active = (g_last_change_tick != 0 && (now - g_last_change_tick) <= kActiveTimeoutMs);
         g_state = std::move(parsed);
+    } else if (g_last_change_tick != 0 && (now - g_last_change_tick) <= kActiveTimeoutMs) {
+        // Keep active if recently updated via OutputDebugStringA channel
+        g_state.active = true;
     } else {
         g_state.active = false;
     }
+}
+
+bool WaveBridge::UpdateFromCompactLine(const char* line) {
+    if (!line) return false;
+    const char* p = std::strstr(line, "LAMOD_HUD|");
+    if (!p) return false;
+    p += 10;
+
+    WaveHudState parsed{};
+    bool got_seq = false;
+    while (*p) {
+        const char* sep = std::strchr(p, '|');
+        std::string tok = sep ? std::string(p, static_cast<size_t>(sep - p)) : std::string(p);
+        while (!tok.empty() && (tok.back() == '\r' || tok.back() == '\n')) tok.pop_back();
+        size_t eq = tok.find('=');
+        if (eq != std::string::npos) {
+            std::string k = tok.substr(0, eq);
+            std::string v = tok.substr(eq + 1);
+            if (k == "seq") { parsed.seq = std::atoi(v.c_str()); got_seq = true; }
+            else if (k == "chapter") parsed.chapter = std::atoi(v.c_str());
+            else if (k == "mode") parsed.mode = v;
+            else if (k == "state") parsed.state = v;
+            else if (k == "wave") parsed.wave = std::atoi(v.c_str());
+            else if (k == "max_wave") parsed.max_wave = std::atoi(v.c_str());
+            else if (k == "cycle") parsed.cycle = std::atoi(v.c_str());
+            else if (k == "wave_title") parsed.wave_title = v;
+            else if (k == "alive") parsed.alive = std::atoi(v.c_str());
+            else if (k == "total") parsed.total = std::atoi(v.c_str());
+            else if (k == "kills") parsed.kills = std::atoi(v.c_str());
+            else if (k == "elapsed") parsed.elapsed = std::atoi(v.c_str());
+            else if (k == "countdown") parsed.countdown = std::atoi(v.c_str());
+            else if (k == "boss_name") parsed.boss_name = v;
+            else if (k == "boss_hp") parsed.boss_hp = std::atoi(v.c_str());
+            else if (k == "resupply_count") parsed.resupply_count = std::atoi(v.c_str());
+            else if (k == "wap_id") parsed.wap_id = std::atoi(v.c_str());
+            else if (k == "has_waves") parsed.has_waves = (std::atoi(v.c_str()) != 0);
+        }
+        if (!sep) break;
+        p = sep + 1;
+    }
+    if (!got_seq) return false;
+
+    std::lock_guard<std::mutex> lock(g_bridge_mutex);
+    const bool state_changed = (g_state.state != parsed.state || g_state.wave != parsed.wave);
+    g_last_seen_seq = parsed.seq;
+    g_last_change_tick = GetTickCount64();
+    parsed.active = true;
+    g_state = std::move(parsed);
+    if (state_changed) {
+        LOG_INFO("[WaveBridge][DBG] Ch%03d state=%s wave=%d/%d title='%s' alive=%d/%d kills=%d",
+                 g_state.chapter, g_state.state.c_str(), g_state.wave, g_state.max_wave,
+                 g_state.wave_title.c_str(), g_state.alive, g_state.total, g_state.kills);
+    }
+    return true;
 }
 
 WaveHudState WaveBridge::GetState() const {

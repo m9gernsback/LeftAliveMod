@@ -127,8 +127,9 @@ CURATED_WAVE_POINTS: Dict[int, Dict[str, List[Tuple[int, int]]]] = {
         "mech": [(300, 1), (1011, 21), (1012, 22), (306, 3), (302, 11), (1013, 23)],
     },
     130: {
-        "inf":  [(1, 1), (2, 1), (3, 1), (500, 10), (501, 11), (502, 11)],
-        "mech": [(101, 100), (111, 110), (112, 110), (400, 1000), (113, 110), (212, 211)],
+        # Use points not already occupied by vanilla group 0 at mission start
+        "inf":  [(500, 10), (501, 11), (502, 11), (503, 12), (504, 12), (505, 12)],
+        "mech": [(12001, 101), (12002, 211), (12003, 212), (400, 1000), (12004, 202), (12005, 19)],
     },
     141: {
         "inf":  [(10000, 10000), (10001, 10000), (10002, 10000), (10003, 10000), (10004, 10000)],
@@ -657,7 +658,7 @@ def patch_enemy_placement_dt2(
 
         for idx_u, raw_preset_key in enumerate(w["units"]):
             preset_key = resolve_preset(raw_preset_key)
-            eid = 910000 + w_num * 100 + (idx_u + 1)
+            eid = 70000 + w_num * 100 + (idx_u + 1)
             is_heavy = preset_key in ("tank01", "enemyWAP", "enemyWAP_G", "enemyWAP_B", "bossWAP_R", "bossWAP_B")
             if is_heavy:
                 spawn_pt, patrol_pt = mech_pts[mech_cursor % len(mech_pts)]
@@ -1015,6 +1016,29 @@ local st = {{
     io_ok = 0,
 }}
 
+local function safeCall(fn, a, b, c)
+    if pcall then
+        return pcall(fn, a, b, c)
+    end
+    return true, fn(a, b, c)
+end
+
+local function intFloor(x)
+    if math and math.floor then
+        return math.floor(x)
+    end
+    return x - (x % 1)
+end
+
+local function intCeil(x)
+    if math and math.ceil then
+        return math.ceil(x)
+    end
+    local f = x - (x % 1)
+    if x > f then return f + 1 end
+    return f
+end
+
 local function waitSec(sec)
     l_sleep(sec)
     coroutine.yield "Sleep"
@@ -1022,7 +1046,7 @@ end
 
 local function nowSec()
     if os and os.time then
-        local ok, t = pcall(os.time)
+        local ok, t = safeCall(os.time)
         if ok and type(t) == "number" then
             return t
         end
@@ -1030,16 +1054,24 @@ local function nowSec()
     return 0
 end
 
+local function parseKvLine(line)
+    if not line then return nil, nil end
+    if string and string.match then
+        return string.match(line, "^%s*([%w_]+)%s*=%s*(%S+)%s*$")
+    end
+    return nil, nil
+end
+
 local function readRuntimeConfig()
     if not (io and io.open) then
         return
     end
-    local ok, f = pcall(io.open, "mods/wanzer_runtime.cfg", "r")
+    local ok, f = safeCall(io.open, "mods/wanzer_runtime.cfg", "r")
     if not (ok and f) then
         return
     end
     for line in f:lines() do
-        local k, v = line:match("^%s*([%w_]+)%s*=%s*(%S+)%s*$")
+        local k, v = parseKvLine(line)
         if k == "auto_board" then
             cfg.auto_board = (v == "1" or v == "true")
         elseif k == "disable_autosave" then
@@ -1066,16 +1098,16 @@ local function readLatestCommand(consumeOnly)
     if not (io and io.open) then
         return nil
     end
-    local ok, f = pcall(io.open, "mods/wave_cmd.txt", "r")
+    local ok, f = safeCall(io.open, "mods/wave_cmd.txt", "r")
     if not (ok and f) then
         return nil
     end
     local cseq = 0
     local cname = nil
     for line in f:lines() do
-        local k, v = line:match("^%s*([%w_]+)%s*=%s*(%S+)%s*$")
+        local k, v = parseKvLine(line)
         if k == "cmd_seq" then
-            cseq = tonumber(v) or 0
+            cseq = (tonumber and tonumber(v)) or 0
         elseif k == "cmd" then
             cname = v
         end
@@ -1099,18 +1131,54 @@ local function writeHudState()
             st.elapsed = t - st.start_time
         end
     end
-    local payload = string.format(
-        "seq=%d\\nchapter=%d\\nmode=%s\\nstate=%s\\nwave=%d\\nmax_wave=%d\\ncycle=%d\\n" ..
-        "wave_title=%s\\nalive=%d\\ntotal=%d\\nkills=%d\\nelapsed=%d\\ncountdown=%d\\n" ..
-        "boss_name=%s\\nboss_hp=%d\\nresupply_count=%d\\nwap_id=%d\\nammo_low=%d\\nhas_waves=%d\\n",
-        st.seq, CHAPTER_ID, cfg.game_mode, st.state, st.wave, st.max_wave, st.cycle,
-        st.wave_title, st.alive, st.total, st.kills, st.elapsed, st.countdown,
-        st.boss_name, st.boss_hp, st.resupply_count, st.cur_wap_id, st.ammo_low,
-        HAS_WAVES and 1 or 0
-    )
+    local hasW = HAS_WAVES and 1 or 0
+    local payload =
+        "seq=" .. st.seq ..
+        "\\nchapter=" .. CHAPTER_ID ..
+        "\\nmode=" .. cfg.game_mode ..
+        "\\nstate=" .. st.state ..
+        "\\nwave=" .. st.wave ..
+        "\\nmax_wave=" .. st.max_wave ..
+        "\\ncycle=" .. st.cycle ..
+        "\\nwave_title=" .. st.wave_title ..
+        "\\nalive=" .. st.alive ..
+        "\\ntotal=" .. st.total ..
+        "\\nkills=" .. st.kills ..
+        "\\nelapsed=" .. st.elapsed ..
+        "\\ncountdown=" .. st.countdown ..
+        "\\nboss_name=" .. st.boss_name ..
+        "\\nboss_hp=" .. st.boss_hp ..
+        "\\nresupply_count=" .. st.resupply_count ..
+        "\\nwap_id=" .. st.cur_wap_id ..
+        "\\nammo_low=" .. st.ammo_low ..
+        "\\nhas_waves=" .. hasW .. "\\n"
     _G.__LAMOD_WAVE_LIVE = payload
+
+    if l_debugDrawString then
+        local compact =
+            "LAMOD_HUD|seq=" .. st.seq ..
+            "|chapter=" .. CHAPTER_ID ..
+            "|mode=" .. cfg.game_mode ..
+            "|state=" .. st.state ..
+            "|wave=" .. st.wave ..
+            "|max_wave=" .. st.max_wave ..
+            "|cycle=" .. st.cycle ..
+            "|wave_title=" .. st.wave_title ..
+            "|alive=" .. st.alive ..
+            "|total=" .. st.total ..
+            "|kills=" .. st.kills ..
+            "|elapsed=" .. st.elapsed ..
+            "|countdown=" .. st.countdown ..
+            "|boss_name=" .. st.boss_name ..
+            "|boss_hp=" .. st.boss_hp ..
+            "|resupply_count=" .. st.resupply_count ..
+            "|wap_id=" .. st.cur_wap_id ..
+            "|has_waves=" .. hasW
+        l_debugDrawString(compact)
+    end
+
     if io and io.open then
-        local ok, f = pcall(io.open, "mods/wave_state.txt", "w")
+        local ok, f = safeCall(io.open, "mods/wave_state.txt", "w")
         if ok and f then
             f:write(payload)
             f:close()
@@ -1169,12 +1237,20 @@ local function resupplyWanzer()
     writeHudState()
 end
 
-local function clearAllWaveEnemies()
+local function safeKillEnemyGroup(gid)
     if not l_killEnemyGroup then
         return
     end
+    if l_isEnemyGroupExistenceCheck then
+        if l_isEnemyGroupExistenceCheck(gid) == true then
+            l_killEnemyGroup(gid)
+        end
+    end
+end
+
+local function clearAllWaveEnemies()
     for i = 1, #WAVES do
-        l_killEnemyGroup(WAVES[i].group_id)
+        safeKillEnemyGroup(WAVES[i].group_id)
     end
 end
 
@@ -1193,9 +1269,9 @@ local function normalizeHpPercent(rate)
     end
     local pct
     if rate <= 1.001 then
-        pct = math.floor(rate * 100.0 + 0.5)
+        pct = intFloor(rate * 100.0 + 0.5)
     else
-        pct = math.floor(rate + 0.5)
+        pct = intFloor(rate + 0.5)
     end
     if pct < 0 then pct = 0 end
     if pct > 100 then pct = 100 end
@@ -1245,10 +1321,12 @@ local function spawnWave(waveIdx)
     st.state = "SPAWNING"
     writeHudState()
 
-    -- Ensure group is clean before spawning (important for Endless Cycle 2+)
-    if l_killEnemyGroup then
-        l_killEnemyGroup(w.group_id)
-        waitSec(0.2)
+    -- Only kill group if it already exists (e.g. Endless Cycle 2+); never kill an unspawned group!
+    if l_isEnemyGroupExistenceCheck and l_isEnemyGroupExistenceCheck(w.group_id) == true then
+        if l_killEnemyGroup then
+            l_killEnemyGroup(w.group_id)
+            waitSec(0.25)
+        end
     end
 
     if l_addEnemyGroup then
@@ -1276,9 +1354,9 @@ local function runCountdown(stateLabel, titleLabel, seconds)
     st.wave_title = titleLabel
     st.boss_name = ""
     st.boss_hp = -1
-    local ticks = math.floor(seconds * 4)
+    local ticks = intFloor(seconds * 4)
     for t = ticks, 1, -1 do
-        st.countdown = math.ceil(t / 4)
+        st.countdown = intCeil(t / 4)
         writeHudState()
         waitSec(0.25)
         local cmd = readLatestCommand(false)
@@ -1379,7 +1457,7 @@ local function runWaveSkirmishLoop()
             if cmd == "RESUPPLY" then
                 resupplyWanzer()
             elseif cmd == "NEXT_WAVE" then
-                if l_killEnemyGroup then l_killEnemyGroup(w.group_id) end
+                safeKillEnemyGroup(w.group_id)
                 st.alive = 0
                 forceNext = true
                 waveDone = true
@@ -1407,7 +1485,7 @@ local function runWaveSkirmishLoop()
         else
             st.base_kills = st.kills
             if waveIdx < #WAVES then
-                local clearedTitle = string.format("Wave %d Cleared! Next: %s", waveIdx, WAVES[waveIdx + 1].title)
+                local clearedTitle = "Wave " .. waveIdx .. " Cleared! Next: " .. WAVES[waveIdx + 1].title
                 if cfg.auto_resupply and not forceNext then
                     resupplyWanzer()
                 end
@@ -1427,7 +1505,7 @@ local function runWaveSkirmishLoop()
                     if cfg.auto_resupply and not forceNext then
                         resupplyWanzer()
                     end
-                    local nextCycleTitle = string.format("BOSS DEFEATED! Endless Cycle %d", st.cycle)
+                    local nextCycleTitle = "BOSS DEFEATED! Endless Cycle " .. st.cycle
                     local endAction = runCountdown("INTERMISSION", nextCycleTitle, 6)
                     if endAction == "RESTART" then
                         jumpTarget = "RESTART"

@@ -37,6 +37,9 @@ public:
     // Lightweight non-blocking poll (~150 ms cadence) called from DX11 Present loop.
     void PollStateIfDue();
 
+    // Direct zero-I/O state push from hooked OutputDebugStringA ("LAMOD_HUD|...").
+    bool UpdateFromCompactLine(const char* line);
+
     // Returns latest thread-safe snapshot for HUD & F8 UI rendering.
     WaveHudState GetState() const;
 

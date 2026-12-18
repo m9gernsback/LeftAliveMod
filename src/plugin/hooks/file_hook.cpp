@@ -12,6 +12,7 @@
 #include "core/config.h"
 #include "core/gdat_patcher.h"
 #include "core/logger.h"
+#include "core/wave_bridge.h"
 
 namespace hooks {
 
@@ -21,10 +22,12 @@ using CreateFileA_t = HANDLE(WINAPI*)(
     LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 using ReadFile_t = BOOL(WINAPI*)(
     HANDLE, LPVOID, DWORD, LPDWORD, LPOVERLAPPED);
+using OutputDebugStringA_t = VOID(WINAPI*)(LPCSTR);
 
 static CreateFileW_t g_orig_CreateFileW = nullptr;
 static CreateFileA_t g_orig_CreateFileA = nullptr;
 static ReadFile_t g_orig_ReadFile = nullptr;
+static OutputDebugStringA_t g_orig_OutputDebugStringA = nullptr;
 
 static std::mutex g_trace_mutex;
 static std::deque<FileTraceEntry> g_traces;
@@ -296,6 +299,23 @@ static BOOL WINAPI Detour_ReadFile(
     return ok;
 }
 
+static VOID WINAPI Detour_OutputDebugStringA(LPCSTR lpOutputString) {
+    if (lpOutputString && *lpOutputString && !g_in_file_hook) {
+        g_in_file_hook = true;
+        if (!core::WaveBridge::Instance().UpdateFromCompactLine(lpOutputString)) {
+            std::string msg(lpOutputString);
+            while (!msg.empty() && (msg.back() == '\r' || msg.back() == '\n')) msg.pop_back();
+            if (!msg.empty()) {
+                LOG_INFO("[GameDbg] %s", msg.c_str());
+            }
+        }
+        g_in_file_hook = false;
+    }
+    if (g_orig_OutputDebugStringA) {
+        g_orig_OutputDebugStringA(lpOutputString);
+    }
+}
+
 bool InstallFileHooks() {
     HMODULE kb = GetModuleHandleW(L"kernelbase.dll");
     HMODULE k32 = GetModuleHandleW(L"kernel32.dll");
@@ -308,6 +328,7 @@ bool InstallFileHooks() {
     void* pCreateFileW = reinterpret_cast<void*>(GetProcAddress(mod, "CreateFileW"));
     void* pCreateFileA = reinterpret_cast<void*>(GetProcAddress(mod, "CreateFileA"));
     void* pReadFile = reinterpret_cast<void*>(GetProcAddress(mod, "ReadFile"));
+    void* pOutputDebugStringA = reinterpret_cast<void*>(GetProcAddress(mod, "OutputDebugStringA"));
 
     bool ok = true;
     if (pCreateFileW) {
@@ -333,6 +354,13 @@ bool InstallFileHooks() {
             LOG_INFO("[FileHook] Hooked ReadFile @ %p (M2 live loadout overlay)", pReadFile);
         } else {
             LOG_WARN("[FileHook] Failed to hook ReadFile (disk-only fallback)");
+        }
+    }
+    if (pOutputDebugStringA) {
+        if (MH_CreateHook(pOutputDebugStringA, &Detour_OutputDebugStringA,
+                          reinterpret_cast<void**>(&g_orig_OutputDebugStringA)) == MH_OK &&
+            MH_EnableHook(pOutputDebugStringA) == MH_OK) {
+            LOG_INFO("[FileHook] Hooked OutputDebugStringA @ %p (M4 zero-IO HUD & debug trace)", pOutputDebugStringA);
         }
     }
     return ok;
