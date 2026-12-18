@@ -98,7 +98,7 @@ void RenderWaveCombatHud() {
                 ImGui::TextDisabled("Ch%03d", st.chapter);
 
                 // Hostiles remaining progress bar during active combat
-                if (st.state == "FIGHT" || st.state == "SPAWNING") {
+                if (st.state == "FIGHT" || st.state == "SPAWNING" || st.state == "ADD_GRP" || st.state == "ENGAGE") {
                     float frac = (st.total > 0)
                                      ? std::clamp(static_cast<float>(st.alive) / static_cast<float>(st.total), 0.0f, 1.0f)
                                      : 0.0f;

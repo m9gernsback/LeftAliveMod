@@ -20,55 +20,71 @@ HMODULE g_self_module = nullptr;
 HANDLE g_init_thread = nullptr;
 std::atomic<bool> g_shutting_down{false};
 std::atomic<bool> g_hooks_active{false};
-LPTOP_LEVEL_EXCEPTION_FILTER g_prev_ex_filter = nullptr;
+PVOID g_veh_handle = nullptr;
+std::atomic<int> g_veh_logged_count{0};
 
-LONG WINAPI ModUnhandledExceptionFilter(EXCEPTION_POINTERS* ep) {
-    if (ep && ep->ExceptionRecord && ep->ContextRecord) {
-        const auto* er = ep->ExceptionRecord;
-        const auto* ctx = ep->ContextRecord;
-        uintptr_t exe_base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
-        uintptr_t rip = static_cast<uintptr_t>(ctx->Rip);
-        uintptr_t rva = (rip >= exe_base) ? (rip - exe_base) : 0;
-        uintptr_t access_op = (er->NumberParameters >= 1) ? static_cast<uintptr_t>(er->ExceptionInformation[0]) : 0;
-        uintptr_t access_addr = (er->NumberParameters >= 2) ? static_cast<uintptr_t>(er->ExceptionInformation[1]) : 0;
-
-        LOG_ERROR("================ UNHANDLED CRASH CAPTURED ================");
-        LOG_ERROR("Code=0x%08lx RIP=0x%016llx (exe+0x%llx) Op=%llu FaultAddr=0x%016llx",
-                  static_cast<unsigned long>(er->ExceptionCode),
-                  static_cast<unsigned long long>(rip),
-                  static_cast<unsigned long long>(rva),
-                  static_cast<unsigned long long>(access_op),
-                  static_cast<unsigned long long>(access_addr));
-        LOG_ERROR("RAX=0x%016llx RBX=0x%016llx RCX=0x%016llx RDX=0x%016llx",
-                  static_cast<unsigned long long>(ctx->Rax),
-                  static_cast<unsigned long long>(ctx->Rbx),
-                  static_cast<unsigned long long>(ctx->Rcx),
-                  static_cast<unsigned long long>(ctx->Rdx));
-        LOG_ERROR("RSI=0x%016llx RDI=0x%016llx RSP=0x%016llx RBP=0x%016llx",
-                  static_cast<unsigned long long>(ctx->Rsi),
-                  static_cast<unsigned long long>(ctx->Rdi),
-                  static_cast<unsigned long long>(ctx->Rsp),
-                  static_cast<unsigned long long>(ctx->Rbp));
-        LOG_ERROR("R8 =0x%016llx R9 =0x%016llx R10=0x%016llx R11=0x%016llx",
-                  static_cast<unsigned long long>(ctx->R8),
-                  static_cast<unsigned long long>(ctx->R9),
-                  static_cast<unsigned long long>(ctx->R10),
-                  static_cast<unsigned long long>(ctx->R11));
-
-        // Scan top 64 qwords on stack for return addresses inside LEFTALIVE.exe
-        const uint64_t* sp = reinterpret_cast<const uint64_t*>(ctx->Rsp);
-        int found = 0;
-        for (int i = 0; i < 64 && found < 12; ++i) {
-            uint64_t val = sp[i];
-            if (val >= exe_base && val < exe_base + 0x18100000ull) {
-                LOG_ERROR("  Stack[+0x%03x] -> exe+0x%08llx",
-                          i * 8, static_cast<unsigned long long>(val - exe_base));
-                ++found;
-            }
-        }
-        core::Logger::Instance().Shutdown();
+LONG WINAPI ModVectoredExceptionHandler(EXCEPTION_POINTERS* ep) {
+    if (!ep || !ep->ExceptionRecord || !ep->ContextRecord) {
+        return EXCEPTION_CONTINUE_SEARCH;
     }
-    return g_prev_ex_filter ? g_prev_ex_filter(ep) : EXCEPTION_CONTINUE_SEARCH;
+    if (core::IsCurrentThreadInModHeapScan()) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    const auto* er = ep->ExceptionRecord;
+    if (er->ExceptionCode != EXCEPTION_ACCESS_VIOLATION) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    const auto* ctx = ep->ContextRecord;
+    uintptr_t exe_base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    uintptr_t rip = static_cast<uintptr_t>(ctx->Rip);
+    if (rip < exe_base || rip >= exe_base + 0x18100000ull) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    // Log up to 3 access violations in LEFTALIVE.exe to avoid log flood
+    if (g_veh_logged_count.fetch_add(1, std::memory_order_relaxed) >= 3) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+
+    uintptr_t rva = rip - exe_base;
+    uintptr_t access_op = (er->NumberParameters >= 1) ? static_cast<uintptr_t>(er->ExceptionInformation[0]) : 0;
+    uintptr_t access_addr = (er->NumberParameters >= 2) ? static_cast<uintptr_t>(er->ExceptionInformation[1]) : 0;
+
+    LOG_ERROR("================ VEH ACCESS VIOLATION CAPTURED ================");
+    LOG_ERROR("Code=0x%08lx RIP=0x%016llx (exe+0x%llx) Op=%llu FaultAddr=0x%016llx",
+              static_cast<unsigned long>(er->ExceptionCode),
+              static_cast<unsigned long long>(rip),
+              static_cast<unsigned long long>(rva),
+              static_cast<unsigned long long>(access_op),
+              static_cast<unsigned long long>(access_addr));
+    LOG_ERROR("RAX=0x%016llx RBX=0x%016llx RCX=0x%016llx RDX=0x%016llx",
+              static_cast<unsigned long long>(ctx->Rax),
+              static_cast<unsigned long long>(ctx->Rbx),
+              static_cast<unsigned long long>(ctx->Rcx),
+              static_cast<unsigned long long>(ctx->Rdx));
+    LOG_ERROR("RSI=0x%016llx RDI=0x%016llx RSP=0x%016llx RBP=0x%016llx",
+              static_cast<unsigned long long>(ctx->Rsi),
+              static_cast<unsigned long long>(ctx->Rdi),
+              static_cast<unsigned long long>(ctx->Rsp),
+              static_cast<unsigned long long>(ctx->Rbp));
+    LOG_ERROR("R8 =0x%016llx R9 =0x%016llx R10=0x%016llx R11=0x%016llx",
+              static_cast<unsigned long long>(ctx->R8),
+              static_cast<unsigned long long>(ctx->R9),
+              static_cast<unsigned long long>(ctx->R10),
+              static_cast<unsigned long long>(ctx->R11));
+
+    const uint64_t* sp = reinterpret_cast<const uint64_t*>(ctx->Rsp);
+    int found = 0;
+    for (int i = 0; i < 64 && found < 12; ++i) {
+        uint64_t val = sp[i];
+        if (val >= exe_base && val < exe_base + 0x18100000ull) {
+            LOG_ERROR("  Stack[+0x%03x] -> exe+0x%08llx",
+                      i * 8, static_cast<unsigned long long>(val - exe_base));
+            ++found;
+        }
+    }
+    // Capture the exact last Lua step directly from LuaJIT heap RAM!
+    core::WaveBridge::Instance().ScanHeapForLatestWaveState(true);
+    return EXCEPTION_CONTINUE_SEARCH;
 }
 
 std::wstring GetModuleDir(HMODULE mod) {
@@ -99,7 +115,7 @@ DWORD WINAPI ModInitThread(LPVOID) {
     cfg.mods_dir = cfg.game_bin_dir + L"\\mods";
 
     core::Logger::Instance().Init(cfg.game_bin_dir + L"\\LeftAliveMod.log");
-    g_prev_ex_filter = SetUnhandledExceptionFilter(ModUnhandledExceptionFilter);
+    g_veh_handle = AddVectoredExceptionHandler(1, ModVectoredExceptionHandler);
     LOG_INFO("========================================================");
     LOG_INFO("LeftAliveMod v0.4 (M4 Wave Skirmish) loaded into PID=%lu", GetCurrentProcessId());
     LOG_INFO("========================================================");
@@ -168,10 +184,15 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved) {
                 g_init_thread = nullptr;
             }
             if (g_hooks_active.exchange(false)) {
+                core::WaveBridge::Instance().Shutdown();
                 hooks::UninstallDx11Overlay();
                 hooks::UninstallFileHooks();
                 MH_DisableHook(MH_ALL_HOOKS);
                 MH_Uninitialize();
+            }
+            if (g_veh_handle) {
+                RemoveVectoredExceptionHandler(g_veh_handle);
+                g_veh_handle = nullptr;
             }
             core::Logger::Instance().Shutdown();
             proxy::ShutdownVersionProxy();

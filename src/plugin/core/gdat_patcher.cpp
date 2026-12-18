@@ -10,6 +10,7 @@
 
 #include "core/config.h"
 #include "core/logger.h"
+#include "core/wave_bridge.h"
 
 namespace core {
 
@@ -239,6 +240,7 @@ size_t ScanAndPatchHeapRegionSEH(
         return 0;
     }
 
+    SetCurrentThreadInModHeapScan(true);
     __try {
         const size_t search_end = region_size - kMissionParamRow10SigLen;
         size_t pos = 0;
@@ -281,6 +283,7 @@ size_t ScanAndPatchHeapRegionSEH(
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         // Ignore pages concurrently decommitted by another game thread
     }
+    SetCurrentThreadInModHeapScan(false);
     if (out_raw_sig_hits) *out_raw_sig_hits += raw_hits;
     return patched;
 }

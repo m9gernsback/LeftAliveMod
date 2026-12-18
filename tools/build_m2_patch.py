@@ -277,9 +277,17 @@ def patch_player_wap_dt2(
             base_row.append({"t": 8, "v": None})
 
         template_row = [dict(c) for c in base_row]
-        # Move original base_row to inactive groupID=9999 so it does not spawn overlapping mod_row
+        base_spawn_pt = base_row[4]["v"] if len(base_row) > 4 else None
+        # Move original base_row AND any other active group=0 row sharing the same spawn point
+        # (e.g. Ch130 id=1 at spawn_point=2) to inactive groupID=9999 so two Wanzers never overlap.
         base_row[3] = {"t": 6, "v": 9999}
         rows[base_idx] = base_row
+        for idx in range(1, len(rows)):
+            if idx == base_idx:
+                continue
+            r = rows[idx]
+            if r and len(r) > 4 and r[3].get("v") == 0 and r[4].get("v") == base_spawn_pt:
+                r[3] = {"t": 6, "v": 9999}
     else:
         # Pure pedestrian chapter (Ch020, Ch021, Ch040, Ch050, Ch141): synthesize full 13-col template
         pt_id = int(spawn_point_id) if spawn_point_id is not None else 1
@@ -1132,52 +1140,52 @@ local function writeHudState()
         end
     end
     local hasW = HAS_WAVES and 1 or 0
-    local payload =
-        "seq=" .. st.seq ..
-        "\\nchapter=" .. CHAPTER_ID ..
-        "\\nmode=" .. cfg.game_mode ..
-        "\\nstate=" .. st.state ..
-        "\\nwave=" .. st.wave ..
-        "\\nmax_wave=" .. st.max_wave ..
-        "\\ncycle=" .. st.cycle ..
-        "\\nwave_title=" .. st.wave_title ..
-        "\\nalive=" .. st.alive ..
-        "\\ntotal=" .. st.total ..
-        "\\nkills=" .. st.kills ..
-        "\\nelapsed=" .. st.elapsed ..
-        "\\ncountdown=" .. st.countdown ..
-        "\\nboss_name=" .. st.boss_name ..
-        "\\nboss_hp=" .. st.boss_hp ..
-        "\\nresupply_count=" .. st.resupply_count ..
-        "\\nwap_id=" .. st.cur_wap_id ..
-        "\\nammo_low=" .. st.ammo_low ..
-        "\\nhas_waves=" .. hasW .. "\\n"
-    _G.__LAMOD_WAVE_LIVE = payload
+    local compact =
+        "LAMOD_WSTATE_V1|seq=" .. st.seq ..
+        "|chapter=" .. CHAPTER_ID ..
+        "|mode=" .. cfg.game_mode ..
+        "|state=" .. st.state ..
+        "|wave=" .. st.wave ..
+        "|max_wave=" .. st.max_wave ..
+        "|cycle=" .. st.cycle ..
+        "|wave_title=" .. st.wave_title ..
+        "|alive=" .. st.alive ..
+        "|total=" .. st.total ..
+        "|kills=" .. st.kills ..
+        "|elapsed=" .. st.elapsed ..
+        "|countdown=" .. st.countdown ..
+        "|boss_name=" .. st.boss_name ..
+        "|boss_hp=" .. st.boss_hp ..
+        "|resupply_count=" .. st.resupply_count ..
+        "|wap_id=" .. st.cur_wap_id ..
+        "|has_waves=" .. hasW .. "|END#"
+    _G.__LAMOD_WAVE_LIVE = compact
 
     if l_debugDrawString then
-        local compact =
-            "LAMOD_HUD|seq=" .. st.seq ..
-            "|chapter=" .. CHAPTER_ID ..
-            "|mode=" .. cfg.game_mode ..
-            "|state=" .. st.state ..
-            "|wave=" .. st.wave ..
-            "|max_wave=" .. st.max_wave ..
-            "|cycle=" .. st.cycle ..
-            "|wave_title=" .. st.wave_title ..
-            "|alive=" .. st.alive ..
-            "|total=" .. st.total ..
-            "|kills=" .. st.kills ..
-            "|elapsed=" .. st.elapsed ..
-            "|countdown=" .. st.countdown ..
-            "|boss_name=" .. st.boss_name ..
-            "|boss_hp=" .. st.boss_hp ..
-            "|resupply_count=" .. st.resupply_count ..
-            "|wap_id=" .. st.cur_wap_id ..
-            "|has_waves=" .. hasW
-        l_debugDrawString(compact)
+        l_debugDrawString("LAMOD_HUD|" .. compact)
     end
 
     if io and io.open then
+        local payload =
+            "seq=" .. st.seq ..
+            "\\nchapter=" .. CHAPTER_ID ..
+            "\\nmode=" .. cfg.game_mode ..
+            "\\nstate=" .. st.state ..
+            "\\nwave=" .. st.wave ..
+            "\\nmax_wave=" .. st.max_wave ..
+            "\\ncycle=" .. st.cycle ..
+            "\\nwave_title=" .. st.wave_title ..
+            "\\nalive=" .. st.alive ..
+            "\\ntotal=" .. st.total ..
+            "\\nkills=" .. st.kills ..
+            "\\nelapsed=" .. st.elapsed ..
+            "\\ncountdown=" .. st.countdown ..
+            "\\nboss_name=" .. st.boss_name ..
+            "\\nboss_hp=" .. st.boss_hp ..
+            "\\nresupply_count=" .. st.resupply_count ..
+            "\\nwap_id=" .. st.cur_wap_id ..
+            "\\nammo_low=" .. st.ammo_low ..
+            "\\nhas_waves=" .. hasW .. "\\n"
         local ok, f = safeCall(io.open, "mods/wave_state.txt", "w")
         if ok and f then
             f:write(payload)
@@ -1330,6 +1338,8 @@ local function spawnWave(waveIdx)
     end
 
     if l_addEnemyGroup then
+        st.state = "ADD_GRP"
+        writeHudState()
         l_addEnemyGroup(w.group_id, false)
     end
 
@@ -1340,6 +1350,8 @@ local function spawnWave(waveIdx)
     end
     waitSec(0.35)
 
+    st.state = "ENGAGE"
+    writeHudState()
     engageWaveIds(w.ids)
     if PLAY_WAP_BGM and l_requestEventBgm then
         l_requestEventBgm("music_wap_battle")

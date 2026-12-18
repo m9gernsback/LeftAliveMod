@@ -9,7 +9,7 @@ struct WaveHudState {
     int seq = 0;
     int chapter = 0;
     std::string mode;          // "wave" or "free"
-    std::string state;         // "INIT", "PREPARE", "SPAWNING", "FIGHT", "INTERMISSION", "RESUPPLY", "VICTORY", "FREE_ROAM"
+    std::string state;         // "BOOT", "SPAWN_WAP", "PREPARE", "SPAWNING", "ADD_GRP", "ENGAGE", "FIGHT", "INTERMISSION", "RESUPPLY", "VICTORY", "FREE_ROAM"
     int wave = 0;
     int max_wave = 5;
     int cycle = 1;
@@ -27,18 +27,28 @@ struct WaveHudState {
     bool has_waves = false;
 };
 
+// Thread-local flag set during our own SEH-guarded MEM_PRIVATE heap scans so
+// the VEH crash logger ignores expected guarded page faults inside our scanner.
+bool IsCurrentThreadInModHeapScan();
+void SetCurrentThreadInModHeapScan(bool active);
+
 class WaveBridge {
 public:
     static WaveBridge& Instance();
 
-    // Clears stale wave_state.txt from prior runs and stores mods directory path.
+    // Clears stale wave_state.txt, stores mods directory, and starts zero-IO RAM watcher thread.
     void Initialize(const std::wstring& mods_dir);
+    void Shutdown();
 
     // Lightweight non-blocking poll (~150 ms cadence) called from DX11 Present loop.
     void PollStateIfDue();
 
-    // Direct zero-I/O state push from hooked OutputDebugStringA ("LAMOD_HUD|...").
+    // Direct zero-I/O state push from hooked OutputDebugStringA or RAM signature scan.
     bool UpdateFromCompactLine(const char* line);
+
+    // Scans MEM_PRIVATE RW heaps for the highest-seq "LAMOD_WSTATE_V1|...|END#" Lua string
+    // and updates HUD state (works even when game strips Lua `io` and `l_debugDrawString`).
+    bool ScanHeapForLatestWaveState(bool log_summary = false);
 
     // Returns latest thread-safe snapshot for HUD & F8 UI rendering.
     WaveHudState GetState() const;
