@@ -296,6 +296,7 @@ bool g_loaded = false;
 std::atomic<size_t> g_overlay_hits{0};
 std::atomic<size_t> g_mp_read_count{0};
 std::atomic<size_t> g_last_ram_mp_patched{0};
+std::atomic<int> g_last_applied_chapter{0};
 std::string g_last_status = "Not initialized";
 
 size_t PatchLiveMissionParamInHeap(int target_chapter_id) {
@@ -705,6 +706,11 @@ LoadoutApplyResult ModArchiveManager::ApplyCurrentLoadout(bool write_disk_archiv
                   mp_ram_patched);
     res.message = buf;
     g_last_status = res.message;
+    const int prev_ch = g_last_applied_chapter.exchange(target_ch, std::memory_order_acq_rel);
+    if (prev_ch != 0 && prev_ch != target_ch) {
+        WaveBridge::Instance().NotifyMapChange(target_ch);
+    }
+
     LOG_INFO("[ModArchive] %s", res.message.c_str());
     return res;
 }

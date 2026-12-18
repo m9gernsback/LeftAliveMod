@@ -6,6 +6,7 @@ namespace core {
 
 struct WaveHudState {
     bool active = false;       // True while Lua wave controller is actively reporting
+    uint64_t sid = 0;          // Session ID (mission launch timestamp) to separate back-to-back runs
     int seq = 0;
     int chapter = 0;
     std::string mode;          // "wave" or "free"
@@ -49,6 +50,9 @@ public:
     // Scans MEM_PRIVATE RW heaps for the highest-seq "LAMOD_WSTATE_V1|...|END#" Lua string
     // and updates HUD state (works even when game strips Lua `io` and `l_debugDrawString`).
     bool ScanHeapForLatestWaveState(bool log_summary = false);
+
+    // Clears cached Lua heap pointer & active HUD when switching chapters in-game.
+    void NotifyMapChange(int new_chapter);
 
     // Returns latest thread-safe snapshot for HUD & F8 UI rendering.
     WaveHudState GetState() const;

@@ -127,9 +127,9 @@ CURATED_WAVE_POINTS: Dict[int, Dict[str, List[Tuple[int, int]]]] = {
         "mech": [(300, 1), (1011, 21), (1012, 22), (306, 3), (302, 11), (1013, 23)],
     },
     130: {
-        # Use points not already occupied by vanilla group 0 at mission start
-        "inf":  [(500, 10), (501, 11), (502, 11), (503, 12), (504, 12), (505, 12)],
-        "mech": [(12001, 101), (12002, 211), (12003, 212), (400, 1000), (12004, 202), (12005, 19)],
+        # Starting avenue streamed-in spawn points (verified active at mission start, unlike far-zone 500..505)
+        "inf":  [(1, 1), (2, 1), (3, 1), (101, 100), (111, 110), (112, 111)],
+        "mech": [(12001, 101), (12002, 211), (12003, 212), (101, 100), (111, 110), (112, 111)],
     },
     141: {
         "inf":  [(10000, 10000), (10001, 10000), (10002, 10000), (10003, 10000), (10004, 10000)],
@@ -1020,6 +1020,7 @@ local cfg = {{
 }}
 
 local st = {{
+    sid = 0,
     seq = 0,
     state = "INIT",
     wave = 0,
@@ -1162,7 +1163,8 @@ local function writeHudState()
     end
     local hasW = HAS_WAVES and 1 or 0
     local compact =
-        "LAMOD_WSTATE_V1|seq=" .. st.seq ..
+        "LAMOD_WSTATE_V1|sid=" .. st.sid ..
+        "|seq=" .. st.seq ..
         "|chapter=" .. CHAPTER_ID ..
         "|mode=" .. cfg.game_mode ..
         "|state=" .. st.state ..
@@ -1190,7 +1192,8 @@ local function writeHudState()
 
     if io and io.open then
         local payload =
-            "seq=" .. st.seq ..
+            "sid=" .. st.sid ..
+            "\\nseq=" .. st.seq ..
             "\\nchapter=" .. CHAPTER_ID ..
             "\\nmode=" .. cfg.game_mode ..
             "\\nstate=" .. st.state ..
@@ -1663,6 +1666,7 @@ function main()
     readRuntimeConfig()
     readLatestCommand(true)  -- Consume any stale command from a previous session
 
+    st.sid = nowSec()
     st.state = "BOOT"
     st.wave_title = "Initializing Wanzer..."
     writeHudState()

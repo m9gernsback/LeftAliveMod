@@ -30,10 +30,18 @@ std::wstring g_state_path;
 std::wstring g_cmd_path;
 
 WaveHudState g_state{};
+uint64_t g_last_seen_sid = 0;
 int g_last_seen_seq = -1;
 ULONGLONG g_last_poll_tick = 0;
 ULONGLONG g_last_change_tick = 0;
 std::atomic<uint64_t> g_cmd_seq{0};
+
+bool IsNewerState(uint64_t sid, int seq, uint64_t prev_sid, int prev_seq) {
+    if (sid != prev_sid) {
+        return sid > prev_sid;
+    }
+    return seq > prev_seq;
+}
 
 std::string g_toast_msg;
 ULONGLONG g_toast_expire_tick = 0;
@@ -65,7 +73,8 @@ bool ParseCompactFields(const char* begin, size_t len, WaveHudState& out) {
         if (eq != std::string::npos) {
             std::string k = tok.substr(0, eq);
             std::string v = tok.substr(eq + 1);
-            if (k == "seq") { parsed.seq = std::atoi(v.c_str()); got_seq = true; }
+            if (k == "sid") { parsed.sid = std::strtoull(v.c_str(), nullptr, 10); }
+            else if (k == "seq") { parsed.seq = std::atoi(v.c_str()); got_seq = true; }
             else if (k == "chapter") parsed.chapter = std::atoi(v.c_str());
             else if (k == "mode") parsed.mode = v;
             else if (k == "state") parsed.state = v;
@@ -111,7 +120,9 @@ bool ReadStateFile(const std::wstring& path, WaveHudState& out) {
         char* v = eq + 1;
         TrimRight(v);
 
-        if (std::strcmp(k, "seq") == 0) {
+        if (std::strcmp(k, "sid") == 0) {
+            parsed.sid = std::strtoull(v, nullptr, 10);
+        } else if (std::strcmp(k, "seq") == 0) {
             parsed.seq = std::atoi(v);
             got_seq = true;
         } else if (std::strcmp(k, "chapter") == 0) {
@@ -161,8 +172,9 @@ bool ReadStateFile(const std::wstring& path, WaveHudState& out) {
     return true;
 }
 
-// Pure-POD SEH-guarded scanner finding the highest-seq "LAMOD_WSTATE_V1|...|END#" inside one heap region.
+// Pure-POD SEH-guarded scanner finding the highest (sid, seq) "LAMOD_WSTATE_V1|...|END#" inside one heap region.
 struct RamBestMatch {
+    uint64_t best_sid;
     int best_seq;
     size_t len;
     char buf[512];
@@ -187,15 +199,30 @@ void ScanRegionForWaveStateSEH(const uint8_t* base, size_t region_size, RamBestM
                 // Find "|END#" terminator
                 for (size_t k = 0; k + kRamSigSuffixLen <= max_rem; ++k) {
                     if (p_fields[k] == '|' && std::memcmp(p_fields + k, kRamSigSuffix, kRamSigSuffixLen) == 0) {
-                        // Quick check "seq=<digits>" right at start of p_fields
-                        if (k >= 5 && std::memcmp(p_fields, "seq=", 4) == 0) {
+                        uint64_t sid_val = 0;
+                        size_t cursor = 0;
+                        if (k >= 5 && std::memcmp(p_fields, "sid=", 4) == 0) {
+                            cursor = 4;
+                            while (cursor < k && p_fields[cursor] >= '0' && p_fields[cursor] <= '9') {
+                                sid_val = sid_val * 10u + static_cast<uint64_t>(p_fields[cursor] - '0');
+                                ++cursor;
+                            }
+                            if (cursor < k && p_fields[cursor] == '|') {
+                                ++cursor;
+                            }
+                        }
+                        if (cursor + 5 <= k && std::memcmp(p_fields + cursor, "seq=", 4) == 0) {
                             int seq_val = 0;
-                            size_t d = 4;
+                            size_t d = cursor + 4;
                             while (d < k && p_fields[d] >= '0' && p_fields[d] <= '9') {
                                 seq_val = seq_val * 10 + (p_fields[d] - '0');
                                 ++d;
                             }
-                            if (seq_val > best->best_seq && k < sizeof(best->buf)) {
+                            const bool is_better = (best->best_seq < 0) ||
+                                                   (sid_val > best->best_sid) ||
+                                                   (sid_val == best->best_sid && seq_val > best->best_seq);
+                            if (seq_val > 0 && is_better && k < sizeof(best->buf)) {
+                                best->best_sid = sid_val;
                                 best->best_seq = seq_val;
                                 best->len = k;
                                 std::memcpy(best->buf, p_fields, k);
@@ -236,14 +263,18 @@ DWORD WINAPI RamWaveWatcherThread(LPVOID) {
                 mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE &&
                 (mbi.Protect == PAGE_READWRITE || mbi.Protect == PAGE_EXECUTE_READWRITE)) {
                 RamBestMatch best{};
+                best.best_sid = 0;
                 best.best_seq = -1;
                 ScanRegionForWaveStateSEH(static_cast<const uint8_t*>(mbi.BaseAddress), mbi.RegionSize, &best);
                 if (best.best_seq > 0) {
                     WaveHudState parsed{};
                     if (ParseCompactFields(best.buf, best.len, parsed)) {
                         std::lock_guard<std::mutex> lock(g_bridge_mutex);
-                        if (parsed.seq > g_last_seen_seq) {
-                            const bool state_changed = (g_state.state != parsed.state || g_state.wave != parsed.wave);
+                        if (IsNewerState(parsed.sid, parsed.seq, g_last_seen_sid, g_last_seen_seq)) {
+                            const bool state_changed =
+                                (g_state.chapter != parsed.chapter || g_state.sid != parsed.sid ||
+                                 g_state.state != parsed.state || g_state.wave != parsed.wave);
+                            g_last_seen_sid = parsed.sid;
                             g_last_seen_seq = parsed.seq;
                             g_last_change_tick = GetTickCount64();
                             parsed.active = true;
@@ -292,6 +323,7 @@ void WaveBridge::Initialize(const std::wstring& mods_dir) {
         g_state_path = mods_dir + L"\\wave_state.txt";
         g_cmd_path = mods_dir + L"\\wave_cmd.txt";
         g_state = WaveHudState{};
+        g_last_seen_sid = 0;
         g_last_seen_seq = -1;
         g_last_poll_tick = 0;
         g_last_change_tick = 0;
@@ -332,6 +364,15 @@ void WaveBridge::Shutdown() {
     }
 }
 
+void WaveBridge::NotifyMapChange(int new_chapter) {
+    std::lock_guard<std::mutex> lock(g_bridge_mutex);
+    g_cached_lua_region_base.store(0, std::memory_order_relaxed);
+    g_cached_lua_region_size.store(0, std::memory_order_relaxed);
+    g_state.active = false;
+    g_last_change_tick = 0;
+    LOG_INFO("[WaveBridge] Map target switched to Ch%03d; cleared cached Lua heap region", new_chapter);
+}
+
 bool WaveBridge::ScanHeapForLatestWaveState(bool log_summary) {
     SYSTEM_INFO si{};
     GetSystemInfo(&si);
@@ -339,6 +380,7 @@ bool WaveBridge::ScanHeapForLatestWaveState(bool log_summary) {
     const uintptr_t max_addr = reinterpret_cast<uintptr_t>(si.lpMaximumApplicationAddress);
 
     RamBestMatch best{};
+    best.best_sid = 0;
     best.best_seq = -1;
     uintptr_t best_region_base = 0;
     size_t best_region_size = 0;
@@ -352,9 +394,10 @@ bool WaveBridge::ScanHeapForLatestWaveState(bool log_summary) {
         const bool is_rw = (mbi.Protect == PAGE_READWRITE || mbi.Protect == PAGE_EXECUTE_READWRITE);
         if (mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE && is_rw &&
             mbi.RegionSize >= 64 && mbi.RegionSize <= kMaxRegion) {
-            int prev_seq = best.best_seq;
+            const uint64_t prev_sid = best.best_sid;
+            const int prev_seq = best.best_seq;
             ScanRegionForWaveStateSEH(static_cast<const uint8_t*>(mbi.BaseAddress), mbi.RegionSize, &best);
-            if (best.best_seq > prev_seq) {
+            if (best.best_sid != prev_sid || best.best_seq != prev_seq) {
                 best_region_base = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
                 best_region_size = mbi.RegionSize;
             }
@@ -385,8 +428,11 @@ bool WaveBridge::ScanHeapForLatestWaveState(bool log_summary) {
     }
 
     std::lock_guard<std::mutex> lock(g_bridge_mutex);
-    if (parsed.seq > g_last_seen_seq) {
-        const bool state_changed = (g_state.state != parsed.state || g_state.wave != parsed.wave);
+    if (IsNewerState(parsed.sid, parsed.seq, g_last_seen_sid, g_last_seen_seq)) {
+        const bool state_changed =
+            (g_state.chapter != parsed.chapter || g_state.sid != parsed.sid ||
+             g_state.state != parsed.state || g_state.wave != parsed.wave);
+        g_last_seen_sid = parsed.sid;
         g_last_seen_seq = parsed.seq;
         g_last_change_tick = GetTickCount64();
         parsed.active = true;
@@ -418,7 +464,8 @@ void WaveBridge::PollStateIfDue() {
 
     WaveHudState parsed{};
     if (ReadStateFile(g_state_path, parsed)) {
-        if (parsed.seq != g_last_seen_seq) {
+        if (parsed.sid != g_last_seen_sid || parsed.seq != g_last_seen_seq) {
+            g_last_seen_sid = parsed.sid;
             g_last_seen_seq = parsed.seq;
             g_last_change_tick = now;
         }
@@ -445,7 +492,10 @@ bool WaveBridge::UpdateFromCompactLine(const char* line) {
     }
 
     std::lock_guard<std::mutex> lock(g_bridge_mutex);
-    const bool state_changed = (g_state.state != parsed.state || g_state.wave != parsed.wave);
+    const bool state_changed =
+        (g_state.chapter != parsed.chapter || g_state.sid != parsed.sid ||
+         g_state.state != parsed.state || g_state.wave != parsed.wave);
+    g_last_seen_sid = parsed.sid;
     g_last_seen_seq = parsed.seq;
     g_last_change_tick = GetTickCount64();
     parsed.active = true;
